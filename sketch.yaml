@@ -1,1 +1,12 @@
-default_fqbn: rp2040:rp2040:rpipico:usbstack=tinyusb
+profiles:
+  pico_tinyusb:
+    fqbn: rp2040:rp2040:rpipico:usbstack=tinyusb
+    platforms:
+      - platform: rp2040:rp2040 (6.4.0)
+        platform_index_url: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+    libraries:
+      - FastLED (3.10.10)
+      - MIDI Library (5.0.2)
+      - TM1637 (1.2.0)
+
+default_profile: pico_tinyusb
