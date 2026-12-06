@@ -1,13 +1,13 @@
 /**
  * @file control_hardware.h
  * @brief Physical controls (button, rotary encoder) that report a ControlAction.
+ *
+ * Contains the low-level Button and KY040 input drivers and the Control
+ * classes that map their events to actions.
  */
 #pragma once
 
 #include <Arduino.h>
-
-#include "button.h"
-#include "ky040.h"
 
 /** @brief Action reported by a control. */
 enum class ControlAction : uint8_t
@@ -48,11 +48,127 @@ enum class LedMode : uint8_t
     Stomp4
 };
 
-/** @brief Result of Control::begin(). */
+/** @brief Result of begin() on Button, KY040 and every Control. */
 enum class ControlResult : uint8_t
 {
     Ok,
-    InvalidArgument ///< The underlying input rejected its configuration.
+    InvalidArgument ///< Invalid pin, input mode or duration.
+};
+
+/** @brief Events reported by Button::consume(). */
+enum class ButtonEvent : uint8_t
+{
+    None,         ///< No new event.
+    Press,        ///< Button was pressed.
+    ShortRelease, ///< Released before the long press threshold.
+    LongPress,    ///< Held for the long press duration.
+    LongRelease   ///< Released after a LongPress.
+};
+
+/**
+ * @brief Polled, debounced, active-low button. Non-blocking.
+ *
+ * Wire the button between the pin and ground. Call update() every loop()
+ * iteration, then consume(). Only the most recent event is kept; earlier
+ * unconsumed events are discarded.
+ */
+class Button
+{
+public:
+    /**
+     * @param pin Arduino pin number.
+     * @param inputMode INPUT_PULLUP (default, internal pull-up) or INPUT
+     *        (external pull-up required). Other values are rejected by begin().
+     * @param debounceMilliseconds Stable time before a level change is accepted. Must be > 0.
+     * @param longPressMilliseconds Hold time for a long press. Must be > 0.
+     */
+    explicit Button(uint8_t pin, uint8_t inputMode = INPUT_PULLUP,
+                    uint32_t debounceMilliseconds = 30,
+                    uint32_t longPressMilliseconds = 600);
+
+    /** @brief Validate settings and configure the pin. Call once from setup(). */
+    ControlResult begin();
+
+    /** @brief Sample the pin and advance the state machine. Does nothing before a successful begin(). */
+    void update();
+
+    /** @brief Return and clear the latest event. */
+    ButtonEvent consume();
+
+    /** @brief True while the button is held (debounced). */
+    bool isPressed() const;
+
+private:
+    enum class State : uint8_t
+    {
+        Idle,
+        Pressed,
+        Held
+    };
+
+    uint8_t pin_;
+    uint8_t inputMode_;
+    uint32_t debounceMilliseconds_;
+    uint32_t longPressMilliseconds_;
+    bool initialised_;
+    bool lastLevelHigh_;
+    uint32_t lastEdgeMilliseconds_;
+    uint32_t pressStartMilliseconds_;
+    State state_;
+    ButtonEvent pendingEvent_;
+};
+
+/** @brief Rotation reported by KY040::consume(). */
+enum class RotaryEvent : uint8_t
+{
+    None,            ///< No net rotation since the last consume().
+    Clockwise,       ///< Net clockwise rotation.
+    CounterClockwise ///< Net counter-clockwise rotation.
+};
+
+/**
+ * @brief Polled KY-040 reader (rotation only, no switch). Non-blocking.
+ *
+ * Call update() every loop() iteration, and fast enough not to miss
+ * transitions. consume() reports only the net direction since the last call.
+ * The rest state read in begin() defines the valid step transitions, so the
+ * encoder must be at rest during begin().
+ */
+class KY040
+{
+public:
+    /**
+     * @param dataPin DT pin.
+     * @param clockPin CLK pin. Must differ from dataPin.
+     * @param inputMode INPUT_PULLUP (default, internal pull-up) or INPUT
+     *        (external pull-up required). Other values are rejected by begin().
+     * @param debounceMilliseconds Minimum time between accepted transitions. 0 disables.
+     */
+    KY040(uint8_t dataPin, uint8_t clockPin, uint8_t inputMode = INPUT_PULLUP,
+          uint32_t debounceMilliseconds = 2);
+
+    /** @brief Validate settings, configure pins and capture the rest state. Call once from setup(). */
+    ControlResult begin();
+
+    /** @brief Sample both pins and accumulate rotation. */
+    void update();
+
+    /** @brief Return and clear the net rotation direction. */
+    RotaryEvent consume();
+
+private:
+    uint8_t readStatus() const;
+
+    uint8_t dataPin_;
+    uint8_t clockPin_;
+    uint8_t inputMode_;
+    uint32_t debounceMilliseconds_;
+    bool initialised_;
+    uint8_t lastStatus_;
+    uint8_t clockwiseTransition_;
+    uint8_t counterClockwiseTransition_;
+    uint32_t lastChangeMilliseconds_;
+    int16_t positionDelta_;
 };
 
 /**
