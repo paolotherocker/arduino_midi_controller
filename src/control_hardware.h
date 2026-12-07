@@ -189,6 +189,9 @@ public:
      */
     virtual ControlAction update() = 0;
 
+    /** @brief True if this control can report the action. Always false for ControlAction::None. */
+    virtual bool reportsAction(ControlAction action) const = 0;
+
 protected:
     Control() = default;
     ~Control() = default;
@@ -215,6 +218,7 @@ public:
 
     ControlResult begin() override;
     ControlAction update() override;
+    bool reportsAction(ControlAction action) const override;
 
     /** @brief Replace the reported actions. */
     void setActions(ControlAction actionPressed, ControlAction actionShort,
@@ -245,6 +249,7 @@ public:
 
     ControlResult begin() override;
     ControlAction update() override;
+    bool reportsAction(ControlAction action) const override;
 
     /** @brief Replace the reported actions. */
     void setActions(ControlAction actionClockwise, ControlAction actionCounterClockwise);

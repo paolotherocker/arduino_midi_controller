@@ -231,6 +231,12 @@ ControlAction ControlButton::update()
     }
 }
 
+bool ControlButton::reportsAction(ControlAction action) const
+{
+    return action != ControlAction::None &&
+           (action == actionPressed_ || action == actionShort_ || action == actionLong_);
+}
+
 void ControlButton::setActions(ControlAction actionPressed, ControlAction actionShort,
                                ControlAction actionLong)
 {
@@ -267,6 +273,12 @@ ControlAction ControlEncoder::update()
     default:
         return ControlAction::None;
     }
+}
+
+bool ControlEncoder::reportsAction(ControlAction action) const
+{
+    return action != ControlAction::None &&
+           (action == actionClockwise_ || action == actionCounterClockwise_);
 }
 
 void ControlEncoder::setActions(ControlAction actionClockwise,
