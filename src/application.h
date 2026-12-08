@@ -7,6 +7,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <utility>
+
 #include <TM1637Display.h>
 
 #include "control_hardware.h"
@@ -55,7 +57,9 @@ public:
  * @brief The complete controller for one compile-time configuration.
  *
  * @tparam Configuration A configuration type such as config::Pico. It provides the pins,
- *         timing, message maps and LED maps used to build the controller.
+ *         timing, message maps and LED maps used to build the controller. The number of
+ *         foot switches (kFootSwitchCount) and strips (kStripCount) is taken from it. Each
+ *         is at least 1, and kStripCount is at most NeoPixelManager::kMaximumSubsets.
  *
  * @note Construct with static storage duration, after core start-up (for example a function
  *       local static in setup()). Not copyable.
@@ -74,20 +78,23 @@ public:
     ConfigError configError() const override;
 
 private:
-    static constexpr size_t kControlCount = Configuration::kFootSwitchCount + 4;
+    static constexpr size_t kFixedControlCount = 4;  ///< Encoder switch, preset up/down, encoder.
+    static constexpr size_t kControlCount = Configuration::kFootSwitchCount + kFixedControlCount;
 
+    static_assert(Configuration::kFootSwitchCount > 0, "At least one foot switch is required");
+    static_assert(Configuration::kStripCount > 0, "At least one strip is required");
     static_assert(Configuration::kStripCount <= NeoPixelManager::kMaximumSubsets,
                   "More strips than NeoPixelManager subsets");
-    static_assert(Configuration::kStripCount == Configuration::kFootSwitchCount,
-                  "One strip per foot switch");
-    static_assert(Configuration::kFootSwitchCount == 4,
-                  "Foot switch members are listed explicitly");
     static_assert(Configuration::kUpdateIntervalMilliseconds > 0,
                   "Update interval must be positive");
+
+    template <size_t... Indices>
+    explicit Application(std::index_sequence<Indices...>);
 
     ApplicationResult fail(ApplicationResult result);
     ApplicationResult startStrip();
     ApplicationResult startControls();
+    void collectControls();
     MidiControllerConfig makeControllerConfig();
 
     TM1637Display displayDriver_;
@@ -116,6 +123,13 @@ private:
 
 template <typename Configuration>
 Application<Configuration>::Application()
+    : Application(std::make_index_sequence<Configuration::kFootSwitchCount>{})
+{
+}
+
+template <typename Configuration>
+template <size_t... Indices>
+Application<Configuration>::Application(std::index_sequence<Indices...>)
     : displayDriver_(Configuration::kDisplayClockPin, Configuration::kDisplayDataPin),
       display_(displayDriver_, Configuration::kDisplayHangMilliseconds,
                Configuration::kDisplayBrightness),
@@ -124,28 +138,36 @@ Application<Configuration>::Application()
       midiMap_(Configuration::makeMidiMap()),
       patternMap_(Configuration::makePatternMap()),
       valueParameters_{},
-      footSwitches_{
-          ControlButton(Configuration::kFootSwitchPins[0], ControlAction::None,
-                        Configuration::kFootSwitchActions[0]),
-          ControlButton(Configuration::kFootSwitchPins[1], ControlAction::None,
-                        Configuration::kFootSwitchActions[1]),
-          ControlButton(Configuration::kFootSwitchPins[2], ControlAction::None,
-                        Configuration::kFootSwitchActions[2]),
-          ControlButton(Configuration::kFootSwitchPins[3], ControlAction::None,
-                        Configuration::kFootSwitchActions[3])},
+      footSwitches_{ControlButton(Configuration::kFootSwitchPins[Indices], ControlAction::None,
+                                  Configuration::kFootSwitchActions[Indices])...},
       encoderSwitch_(Configuration::kEncoderSwitchPin, ControlAction::ValueDisplay,
                      ControlAction::None, ControlAction::ValueToggle),
       presetUp_(Configuration::kPresetUpPin, ControlAction::PresetUp),
       presetDown_(Configuration::kPresetDownPin, ControlAction::PresetDown),
       encoder_(Configuration::kEncoderDataPin, Configuration::kEncoderClockPin),
-      controls_{&footSwitches_[0], &footSwitches_[1], &footSwitches_[2], &footSwitches_[3],
-                &encoderSwitch_,   &presetUp_,        &presetDown_,      &encoder_},
+      controls_{},
       controller_(makeControllerConfig()),
       started_(false),
       lastUpdateMilliseconds_(0),
       configError_(ConfigError::None)
 {
+    // MidiController only stores the controls_ address here and reads it in begin().
+    collectControls();
     Configuration::makeValueParameters(valueParameters_);
+}
+
+template <typename Configuration>
+void Application<Configuration>::collectControls()
+{
+    size_t next = 0;
+    for (ControlButton& footSwitch : footSwitches_)
+    {
+        controls_[next++] = &footSwitch;
+    }
+    controls_[next++] = &encoderSwitch_;
+    controls_[next++] = &presetUp_;
+    controls_[next++] = &presetDown_;
+    controls_[next++] = &encoder_;
 }
 
 template <typename Configuration>
