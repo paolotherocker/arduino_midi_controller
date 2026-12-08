@@ -1,6 +1,6 @@
 /**
  * @file application.h
- * @brief Owns and wires every controller component. Entry point for the sketch.
+ * @brief Owns and wires every controller component for a chosen configuration.
  */
 #pragma once
 
@@ -9,14 +9,13 @@
 
 #include <TM1637Display.h>
 
-#include "config.h"
 #include "control_hardware.h"
 #include "display.h"
 #include "midi.h"
 #include "midi_controller.h"
 #include "neopixel_manager.h"
 
-/** @brief Outcome of Application::begin(). */
+/** @brief Outcome of ApplicationBase::begin(). */
 enum class ApplicationResult : uint8_t
 {
     Ok,
@@ -24,38 +23,67 @@ enum class ApplicationResult : uint8_t
     StripFailed,        ///< Strip could not be started or divided into subsets.
     MidiFailed,         ///< USB MIDI interface could not be registered.
     ControlFailed,      ///< A control rejected its settings.
-    ConfigurationError  ///< MidiController rejected the configuration. See Application::configError().
+    ConfigurationError  ///< MidiController rejected the configuration. See configError().
 };
 
 /**
- * @brief The complete controller: hardware, configuration and MidiController.
+ * @brief Configuration independent interface of the controller.
  *
  * Non-blocking and heap-free. Call begin() once from setup(), then update() every loop()
  * iteration. On failure an error code is latched on the display (see kErrorCodeBase) and
  * update() does nothing. Not interrupt-safe.
  */
-class Application
+class ApplicationBase
 {
 public:
     /** @brief Display code for startup failures: kErrorCodeBase + ApplicationResult. */
     static constexpr uint8_t kErrorCodeBase = 20;
 
+    virtual ~ApplicationBase() = default;
+
+    /** @brief Start all components and validate the configuration. Call once. */
+    virtual ApplicationResult begin() = 0;
+
+    /** @brief Run the controller at most once per the configured update interval. */
+    virtual void update() = 0;
+
+    /** @brief Configuration error from MidiController, or None. */
+    virtual ConfigError configError() const = 0;
+};
+
+/**
+ * @brief The complete controller for one compile-time configuration.
+ *
+ * @tparam Configuration A configuration type such as config::Pico. It provides the pins,
+ *         timing, message maps and LED maps used to build the controller.
+ *
+ * @note Construct with static storage duration, after core start-up (for example a function
+ *       local static in setup()). Not copyable.
+ */
+template <typename Configuration>
+class Application final : public ApplicationBase
+{
+public:
     Application();
 
     Application(const Application&) = delete;
     Application& operator=(const Application&) = delete;
 
-    /** @brief Start all components and validate the configuration. Call once. */
-    ApplicationResult begin();
-
-    /** @brief Run the controller at most once per kUpdateIntervalMilliseconds. */
-    void update();
-
-    /** @brief Configuration error from MidiController, or None. */
-    ConfigError configError() const;
+    ApplicationResult begin() override;
+    void update() override;
+    ConfigError configError() const override;
 
 private:
-    static constexpr size_t kControlCount = controller_config::kFootSwitchCount + 4;
+    static constexpr size_t kControlCount = Configuration::kFootSwitchCount + 4;
+
+    static_assert(Configuration::kStripCount <= NeoPixelManager::kMaximumSubsets,
+                  "More strips than NeoPixelManager subsets");
+    static_assert(Configuration::kStripCount == Configuration::kFootSwitchCount,
+                  "One strip per foot switch");
+    static_assert(Configuration::kFootSwitchCount == 4,
+                  "Foot switch members are listed explicitly");
+    static_assert(Configuration::kUpdateIntervalMilliseconds > 0,
+                  "Update interval must be positive");
 
     ApplicationResult fail(ApplicationResult result);
     ApplicationResult startStrip();
@@ -64,14 +92,14 @@ private:
 
     TM1637Display displayDriver_;
     Tm1637StatusDisplay display_;
-    NeoPixelStrip<controller_config::kNeoPixelDataPin,
-                  controller_config::kStripLength * controller_config::kStripCount>
+    NeoPixelStrip<Configuration::kNeoPixelDataPin,
+                  Configuration::kStripLength * Configuration::kStripCount>
         strip_;
     MidiUsb midi_;
     MidiMap midiMap_;
     PatternMap patternMap_;
-    ValueParameter valueParameters_[controller_config::kValueParameterCount];
-    ControlButton footSwitches_[controller_config::kFootSwitchCount];
+    ValueParameter valueParameters_[Configuration::kValueParameterCount];
+    ControlButton footSwitches_[Configuration::kFootSwitchCount];
     ControlButton encoderSwitch_;
     ControlButton presetUp_;
     ControlButton presetDown_;
@@ -84,5 +112,155 @@ private:
     ConfigError configError_;
 };
 
-/** @brief The single Application instance, constructed on first use (after core start-up). */
-Application& application();
+// Template implementation
+
+template <typename Configuration>
+Application<Configuration>::Application()
+    : displayDriver_(Configuration::kDisplayClockPin, Configuration::kDisplayDataPin),
+      display_(displayDriver_, Configuration::kDisplayHangMilliseconds,
+               Configuration::kDisplayBrightness),
+      strip_(),
+      midi_(Configuration::kProductName),
+      midiMap_(Configuration::makeMidiMap()),
+      patternMap_(Configuration::makePatternMap()),
+      valueParameters_{},
+      footSwitches_{
+          ControlButton(Configuration::kFootSwitchPins[0], ControlAction::None,
+                        Configuration::kFootSwitchActions[0]),
+          ControlButton(Configuration::kFootSwitchPins[1], ControlAction::None,
+                        Configuration::kFootSwitchActions[1]),
+          ControlButton(Configuration::kFootSwitchPins[2], ControlAction::None,
+                        Configuration::kFootSwitchActions[2]),
+          ControlButton(Configuration::kFootSwitchPins[3], ControlAction::None,
+                        Configuration::kFootSwitchActions[3])},
+      encoderSwitch_(Configuration::kEncoderSwitchPin, ControlAction::ValueDisplay,
+                     ControlAction::None, ControlAction::ValueToggle),
+      presetUp_(Configuration::kPresetUpPin, ControlAction::PresetUp),
+      presetDown_(Configuration::kPresetDownPin, ControlAction::PresetDown),
+      encoder_(Configuration::kEncoderDataPin, Configuration::kEncoderClockPin),
+      controls_{&footSwitches_[0], &footSwitches_[1], &footSwitches_[2], &footSwitches_[3],
+                &encoderSwitch_,   &presetUp_,        &presetDown_,      &encoder_},
+      controller_(makeControllerConfig()),
+      started_(false),
+      lastUpdateMilliseconds_(0),
+      configError_(ConfigError::None)
+{
+    Configuration::makeValueParameters(valueParameters_);
+}
+
+template <typename Configuration>
+MidiControllerConfig Application<Configuration>::makeControllerConfig()
+{
+    return MidiControllerConfig{midi_,
+                                strip_,
+                                display_,
+                                midiMap_,
+                                patternMap_,
+                                controls_,
+                                kControlCount,
+                                Configuration::kLedModes,
+                                Configuration::kStripCount,
+                                valueParameters_,
+                                Configuration::kValueParameterCount,
+                                Configuration::kPresetCount,
+                                Configuration::kDefaultSnap,
+                                Configuration::kSendModeMessage};
+}
+
+template <typename Configuration>
+ApplicationResult Application<Configuration>::fail(ApplicationResult result)
+{
+    strip_.clear();
+    strip_.write();
+    // The failure is already latched; a display fault cannot be reported any further.
+    display_.showError(static_cast<uint8_t>(kErrorCodeBase + static_cast<uint8_t>(result)));
+    return result;
+}
+
+template <typename Configuration>
+ApplicationResult Application<Configuration>::startStrip()
+{
+    if (strip_.begin() != NeoPixelResult::Ok)
+    {
+        return ApplicationResult::StripFailed;
+    }
+    for (size_t index = 0; index < Configuration::kStripCount; ++index)
+    {
+        NeoPixelManager::SubsetId subsetId = NeoPixelManager::kUnclaimed;
+        if (strip_.addSubset(subsetId, Configuration::kStripLength) != NeoPixelResult::Ok ||
+            subsetId != index)
+        {
+            return ApplicationResult::StripFailed;
+        }
+    }
+    return ApplicationResult::Ok;
+}
+
+template <typename Configuration>
+ApplicationResult Application<Configuration>::startControls()
+{
+    for (Control* control : controls_)
+    {
+        if (control->begin() != ControlResult::Ok)
+        {
+            return ApplicationResult::ControlFailed;
+        }
+    }
+    return ApplicationResult::Ok;
+}
+
+template <typename Configuration>
+ApplicationResult Application<Configuration>::begin()
+{
+    if (display_.begin() != DisplayResult::Ok)
+    {
+        return ApplicationResult::DisplayFailed;
+    }
+    // USB MIDI is registered first so it is ready before the host enumerates the device.
+    if (midi_.begin() != MidiResult::Ok)
+    {
+        return fail(ApplicationResult::MidiFailed);
+    }
+    ApplicationResult result = startStrip();
+    if (result != ApplicationResult::Ok)
+    {
+        return fail(result);
+    }
+    result = startControls();
+    if (result != ApplicationResult::Ok)
+    {
+        return fail(result);
+    }
+    configError_ = controller_.begin();
+    if (configError_ != ConfigError::None)
+    {
+        // MidiController has already blanked the strip and shown its own error code.
+        return ApplicationResult::ConfigurationError;
+    }
+    started_ = true;
+    lastUpdateMilliseconds_ = millis();
+    return ApplicationResult::Ok;
+}
+
+template <typename Configuration>
+void Application<Configuration>::update()
+{
+    if (!started_)
+    {
+        return;
+    }
+    const uint32_t now = millis();
+    if (static_cast<uint32_t>(now - lastUpdateMilliseconds_) <
+        Configuration::kUpdateIntervalMilliseconds)
+    {
+        return;
+    }
+    lastUpdateMilliseconds_ = now;
+    controller_.update();
+}
+
+template <typename Configuration>
+ConfigError Application<Configuration>::configError() const
+{
+    return configError_;
+}

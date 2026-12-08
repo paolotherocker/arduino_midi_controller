@@ -21,3 +21,13 @@ arduino-cli lib install FastLED "MIDI Library" TM1637
 3. Run the command "Arduino: Initialize" and select the desired board, this should generate `.vscode/arduino.json`
 4. Run the command "Arduino: Board Config" and select the USB Stack to be "Adafruit TinyUSB"
 4. Run the command "Arduino: Rebuild IntelliSense Configuration" and wait a few seconds, this should (re)generate `.vscode/c_cpp_properties.json`. Re-do this every time you add a new library.
+
+## Selecting a configuration
+
+The configuration is chosen in `setup()` in `arduino_midi_controller.ino` by the template argument of `Application`, for example `Application<config::Pico>`. Available configurations:
+
+| Configuration | Header | Target |
+|---|---|---|
+| `config::Pico` | `src/config_pico.h` | Raspberry Pi Pico |
+
+To add a configuration, create `src/config_<name>.h` containing a `config::<Name>` struct with the same static members as `config::Pico`, include it from the sketch and use it as the template argument.
