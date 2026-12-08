@@ -1,25 +1,22 @@
 /**
  * @file arduino_midi_controller.ino
- * @brief Sketch entry point. Selects the configuration and delegates to Application.
+ * @brief Sketch entry point. Delegates to Application. The board is selected in src/board.h.
  */
 #include "src/application.h"
-#include "src/config_pico.h"
 
 namespace
 {
-ApplicationBase* runningApplication = nullptr;
+Application* runningApplication = nullptr;
 }
 
 void setup()
 {
-    // Available configurations (select by changing the template argument):
-    //   config::Pico  Raspberry Pi Pico, see src/config_pico.h
-    static Application<config::Pico> application;
+    static Application application;
 
     runningApplication = &application;
     if (runningApplication->begin() != ApplicationResult::Ok)
     {
-        // The failure is latched on the display and update() then does nothing.
+        // The failure is latched on the display (if fitted) and update() then does nothing.
     }
 }
 

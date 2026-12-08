@@ -1,6 +1,6 @@
 /**
  * @file display.h
- * @brief Display interface and its four-digit TM1637 implementation.
+ * @brief Display interface, a four-digit TM1637 implementation and a no-op display.
  */
 #pragma once
 
@@ -115,4 +115,70 @@ private:
     bool errorLatched_;
     bool shownValid_;
     uint8_t shownSegments_[kDigitCount];
+};
+
+/**
+ * @brief A TM1637 driver and its status display as one object.
+ *
+ * Construction configures the pins, so create it only when the display is fitted.
+ * Same constructor signature as NullDisplay.
+ */
+class Tm1637Panel final : public Display {
+public:
+    /**
+     * @param clockPin TM1637 CLK pin.
+     * @param dataPin TM1637 DIO pin.
+     * @param hangDurationMilliseconds Value read-out time, in milliseconds.
+     * @param brightness Brightness, 0 to 7.
+     */
+    Tm1637Panel(uint8_t clockPin,
+                uint8_t dataPin,
+                uint32_t hangDurationMilliseconds,
+                uint8_t brightness)
+        : driver_(clockPin, dataPin),
+          status_(driver_, hangDurationMilliseconds, brightness)
+    {
+    }
+
+    Tm1637Panel(const Tm1637Panel&) = delete;
+    Tm1637Panel& operator=(const Tm1637Panel&) = delete;
+
+    /** @brief See Tm1637StatusDisplay::begin(). */
+    DisplayResult begin() { return status_.begin(); }
+
+    DisplayResult refresh(uint8_t preset,
+                          uint8_t snap,
+                          const ValueReadout* touchedValue,
+                          uint32_t nowMilliseconds) override
+    {
+        return status_.refresh(preset, snap, touchedValue, nowMilliseconds);
+    }
+
+    DisplayResult showError(uint8_t code) override { return status_.showError(code); }
+
+private:
+    TM1637Display driver_;
+    Tm1637StatusDisplay status_;
+};
+
+/** @brief Display that does nothing, for boards without a display. Never touches a pin. */
+class NullDisplay final : public Display {
+public:
+    /** @brief Arguments are ignored. They match Tm1637Panel so the two are interchangeable. */
+    NullDisplay(uint8_t, uint8_t, uint32_t, uint8_t) {}
+
+    NullDisplay(const NullDisplay&) = delete;
+    NullDisplay& operator=(const NullDisplay&) = delete;
+
+    /** @return Always Ok. */
+    DisplayResult begin() { return DisplayResult::Ok; }
+
+    /** @return Always Ok. */
+    DisplayResult refresh(uint8_t, uint8_t, const ValueReadout*, uint32_t) override
+    {
+        return DisplayResult::Ok;
+    }
+
+    /** @return Always Ok. */
+    DisplayResult showError(uint8_t) override { return DisplayResult::Ok; }
 };
