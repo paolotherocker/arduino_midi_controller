@@ -197,6 +197,19 @@ protected:
     ~Control() = default;
 };
 
+/**
+ * @brief The three actions a button can report.
+ *
+ * Aggregate, so it can be defined inline as {pressed, short, long}.
+ * Use ControlAction::None for an action the button does not report.
+ */
+struct ControlButtonActions
+{
+    ControlAction actionPressed;  ///< Reported on press.
+    ControlAction actionShort;    ///< Reported on release before the long press threshold.
+    ControlAction actionLong;     ///< Reported when the long press threshold is reached.
+};
+
 /** @brief Reports an action on press, short release or long press of a button. */
 class ControlButton : public Control
 {

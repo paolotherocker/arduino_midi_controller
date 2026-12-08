@@ -28,14 +28,12 @@ struct Pico
     static constexpr uint8_t kDisplayClockPin = 19;  ///< TM1637 CLK.
     static constexpr uint8_t kNeoPixelDataPin = 22;  ///< WS2812 data.
 
-    static constexpr size_t kFootSwitchCount = 4;
-    static constexpr uint8_t kFootSwitchPins[kFootSwitchCount] = {6, 7, 8, 9};  ///< Active low.
+    static constexpr size_t kControlButtonCount = 6;
+    static constexpr uint8_t kControlButtonPins[kControlButtonCount] = {6, 7, 8, 9, 10, 11};  ///< Active low.
 
     static constexpr uint8_t kEncoderClockPin = 2;
     static constexpr uint8_t kEncoderDataPin = 3;
     static constexpr uint8_t kEncoderSwitchPin = 4;  ///< Active low.
-    static constexpr uint8_t kPresetUpPin = 10;      ///< Active low.
-    static constexpr uint8_t kPresetDownPin = 11;    ///< Active low.
 
     static constexpr size_t kStripLength = 8;  ///< Pixels per strip.
     static constexpr size_t kStripCount = 4;   ///< Strips, chained on one data pin.
@@ -49,12 +47,17 @@ struct Pico
     static constexpr uint8_t kPresetCount = 8;
     static constexpr uint8_t kMidiChannel = 0;       ///< Zero-based, 0 to 15.
 
-    /** @brief Short-press action of each foot switch, in the order of kFootSwitchPins. */
-    static constexpr ControlAction kFootSwitchActions[kFootSwitchCount] = {
-        ControlAction::Snap5And6,
-        ControlAction::Snap7And8,
-        ControlAction::Snap3And4,
-        ControlAction::Snap1And2,
+    /**
+     * @brief Actions of each control button as {pressed, short release, long press}, in the
+     *        order of kControlButtonPins.
+     */
+    static constexpr ControlButtonActions kControlButtonActions[kControlButtonCount] = {
+        {ControlAction::None, ControlAction::Snap5And6, ControlAction::None},
+        {ControlAction::None, ControlAction::Snap7And8, ControlAction::None},
+        {ControlAction::None, ControlAction::Snap3And4, ControlAction::None},
+        {ControlAction::None, ControlAction::Snap1And2, ControlAction::None},
+        {ControlAction::PresetUp, ControlAction::None, ControlAction::None},
+        {ControlAction::PresetDown, ControlAction::None, ControlAction::None},
     };
 
     /** @brief LED mode of each strip, in chain order. */

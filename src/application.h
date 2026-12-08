@@ -58,8 +58,8 @@ public:
  *
  * @tparam Configuration A configuration type such as config::Pico. It provides the pins,
  *         timing, message maps and LED maps used to build the controller. The number of
- *         foot switches (kFootSwitchCount) and strips (kStripCount) is taken from it. Each
- *         is at least 1, and kStripCount is at most NeoPixelManager::kMaximumSubsets.
+ *         control buttons (kControlButtonCount) and strips (kStripCount) is taken from it.
+ *         Each is at least 1, and kStripCount is at most NeoPixelManager::kMaximumSubsets.
  *
  * @note Construct with static storage duration, after core start-up (for example a function
  *       local static in setup()). Not copyable.
@@ -78,10 +78,10 @@ public:
     ConfigError configError() const override;
 
 private:
-    static constexpr size_t kFixedControlCount = 4;  ///< Encoder switch, preset up/down, encoder.
-    static constexpr size_t kControlCount = Configuration::kFootSwitchCount + kFixedControlCount;
+    static constexpr size_t kFixedControlCount = 2;  ///< Encoder switch and encoder.
+    static constexpr size_t kControlCount = Configuration::kControlButtonCount + kFixedControlCount;
 
-    static_assert(Configuration::kFootSwitchCount > 0, "At least one foot switch is required");
+    static_assert(Configuration::kControlButtonCount > 0, "At least one control button is required");
     static_assert(Configuration::kStripCount > 0, "At least one strip is required");
     static_assert(Configuration::kStripCount <= NeoPixelManager::kMaximumSubsets,
                   "More strips than NeoPixelManager subsets");
@@ -90,6 +90,8 @@ private:
 
     template <size_t... Indices>
     explicit Application(std::index_sequence<Indices...>);
+
+    static ControlButton makeControlButton(uint8_t pin, const ControlButtonActions& actions);
 
     ApplicationResult fail(ApplicationResult result);
     ApplicationResult startStrip();
@@ -106,10 +108,8 @@ private:
     MidiMap midiMap_;
     PatternMap patternMap_;
     ValueParameter valueParameters_[Configuration::kValueParameterCount];
-    ControlButton footSwitches_[Configuration::kFootSwitchCount];
+    ControlButton controlButtons_[Configuration::kControlButtonCount];
     ControlButton encoderSwitch_;
-    ControlButton presetUp_;
-    ControlButton presetDown_;
     ControlEncoder encoder_;
     Control* controls_[kControlCount];
     MidiController controller_;
@@ -123,7 +123,7 @@ private:
 
 template <typename Configuration>
 Application<Configuration>::Application()
-    : Application(std::make_index_sequence<Configuration::kFootSwitchCount>{})
+    : Application(std::make_index_sequence<Configuration::kControlButtonCount>{})
 {
 }
 
@@ -138,12 +138,10 @@ Application<Configuration>::Application(std::index_sequence<Indices...>)
       midiMap_(Configuration::makeMidiMap()),
       patternMap_(Configuration::makePatternMap()),
       valueParameters_{},
-      footSwitches_{ControlButton(Configuration::kFootSwitchPins[Indices], ControlAction::None,
-                                  Configuration::kFootSwitchActions[Indices])...},
+      controlButtons_{makeControlButton(Configuration::kControlButtonPins[Indices],
+                                        Configuration::kControlButtonActions[Indices])...},
       encoderSwitch_(Configuration::kEncoderSwitchPin, ControlAction::ValueDisplay,
                      ControlAction::None, ControlAction::ValueToggle),
-      presetUp_(Configuration::kPresetUpPin, ControlAction::PresetUp),
-      presetDown_(Configuration::kPresetDownPin, ControlAction::PresetDown),
       encoder_(Configuration::kEncoderDataPin, Configuration::kEncoderClockPin),
       controls_{},
       controller_(makeControllerConfig()),
@@ -157,16 +155,21 @@ Application<Configuration>::Application(std::index_sequence<Indices...>)
 }
 
 template <typename Configuration>
+ControlButton Application<Configuration>::makeControlButton(uint8_t pin,
+                                                            const ControlButtonActions& actions)
+{
+    return ControlButton(pin, actions.actionPressed, actions.actionShort, actions.actionLong);
+}
+
+template <typename Configuration>
 void Application<Configuration>::collectControls()
 {
     size_t next = 0;
-    for (ControlButton& footSwitch : footSwitches_)
+    for (ControlButton& controlButton : controlButtons_)
     {
-        controls_[next++] = &footSwitch;
+        controls_[next++] = &controlButton;
     }
     controls_[next++] = &encoderSwitch_;
-    controls_[next++] = &presetUp_;
-    controls_[next++] = &presetDown_;
     controls_[next++] = &encoder_;
 }
 
