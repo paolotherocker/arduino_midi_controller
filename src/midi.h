@@ -57,13 +57,16 @@ namespace midi_limits
 constexpr uint8_t kMaximumChannel = 15;
 constexpr uint8_t kMaximumDataValue = 127;
 constexpr size_t kMaximumMessageLength = 3;
+constexpr int16_t kPitchBendMinimum = -8192;
+constexpr int16_t kPitchBendMaximum = 8191;
 }  // namespace midi_limits
 
 /**
  * @brief Immutable MIDI message, validated on construction.
  *
  * Check status() after construction. If it is not Ok, type() is None and
- * send() rejects the message with the same status.
+ * send() rejects the message with the same status. The static factory
+ * functions are the preferred way to build messages.
  */
 class MidiMessage
 {
@@ -94,6 +97,58 @@ public:
      * @note Failure sets status() to InvalidChannel, InvalidDataValue or InvalidMessage.
      */
     MidiMessage(MidiMessageType type, uint8_t channel, uint8_t firstData = 0, uint8_t secondData = 0);
+
+    /**
+     * @name Factory functions
+     * Each returns a validated message. Invalid arguments give a message
+     * whose status() is InvalidChannel or InvalidDataValue.
+     * @{
+     */
+
+    /** @brief Note off. @param channel 0 to 15. @param note 0 to 127. @param velocity Release velocity, 0 to 127. */
+    static MidiMessage noteOff(uint8_t channel, uint8_t note, uint8_t velocity = 0);
+
+    /** @brief Note on. @param channel 0 to 15. @param note 0 to 127. @param velocity 0 to 127. */
+    static MidiMessage noteOn(uint8_t channel, uint8_t note, uint8_t velocity);
+
+    /** @brief Polyphonic aftertouch. @param channel 0 to 15. @param note 0 to 127. @param pressure 0 to 127. */
+    static MidiMessage polyAftertouch(uint8_t channel, uint8_t note, uint8_t pressure);
+
+    /** @brief Control change. @param channel 0 to 15. @param controller 0 to 127. @param value 0 to 127. */
+    static MidiMessage controlChange(uint8_t channel, uint8_t controller, uint8_t value);
+
+    /** @brief Program change. @param channel 0 to 15. @param program 0 to 127. */
+    static MidiMessage programChange(uint8_t channel, uint8_t program);
+
+    /** @brief Channel aftertouch. @param channel 0 to 15. @param pressure 0 to 127. */
+    static MidiMessage channelAftertouch(uint8_t channel, uint8_t pressure);
+
+    /**
+     * @brief Pitch bend.
+     * @param channel 0 to 15.
+     * @param value Signed bend, midi_limits::kPitchBendMinimum to kPitchBendMaximum. 0 is centre.
+     */
+    static MidiMessage pitchBend(uint8_t channel, int16_t value);
+
+    /** @brief Realtime timing clock. */
+    static MidiMessage clock();
+
+    /** @brief Realtime start. */
+    static MidiMessage start();
+
+    /** @brief Realtime continue. */
+    static MidiMessage continuePlayback();
+
+    /** @brief Realtime stop. */
+    static MidiMessage stop();
+
+    /** @brief Realtime active sensing. */
+    static MidiMessage activeSensing();
+
+    /** @brief Realtime system reset. */
+    static MidiMessage systemReset();
+
+    /** @} */
 
     /** @brief Validation result from construction. */
     MidiResult status() const { return status_; }
@@ -132,6 +187,9 @@ public:
     MidiResult encode(uint8_t* buffer, size_t capacity, size_t& encodedLength) const;
 
 private:
+    /** @brief Creates an invalid message carrying the given failure status. */
+    explicit MidiMessage(MidiResult failure);
+
     MidiMessageType type_ = MidiMessageType::None;
     MidiResult status_ = MidiResult::InvalidMessage;
     uint8_t channel_ = 0;

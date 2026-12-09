@@ -11,6 +11,7 @@ constexpr uint8_t kStatusNibbleShift = 4;
 constexpr uint8_t kPitchBendShift = 7;
 constexpr int16_t kPitchBendCentre = 8192;
 constexpr uint8_t kRealtimeCodeIndex = 0x0F;
+constexpr uint8_t kRealtimeChannel = 0;
 
 constexpr size_t kLengthRealtime = 1;
 constexpr size_t kLengthTwoBytes = 2;
@@ -105,6 +106,84 @@ MidiMessage::MidiMessage(MidiMessageType type, uint8_t channel, uint8_t firstDat
     channel_ = hasChannel ? channel : 0;
     firstData_ = usesFirst ? firstData : 0;
     secondData_ = usesSecond ? secondData : 0;
+}
+
+MidiMessage::MidiMessage(MidiResult failure) : status_(failure) {}
+
+MidiMessage MidiMessage::noteOff(uint8_t channel, uint8_t note, uint8_t velocity)
+{
+    return MidiMessage(MidiMessageType::NoteOff, channel, note, velocity);
+}
+
+MidiMessage MidiMessage::noteOn(uint8_t channel, uint8_t note, uint8_t velocity)
+{
+    return MidiMessage(MidiMessageType::NoteOn, channel, note, velocity);
+}
+
+MidiMessage MidiMessage::polyAftertouch(uint8_t channel, uint8_t note, uint8_t pressure)
+{
+    return MidiMessage(MidiMessageType::PolyAftertouch, channel, note, pressure);
+}
+
+MidiMessage MidiMessage::controlChange(uint8_t channel, uint8_t controller, uint8_t value)
+{
+    return MidiMessage(MidiMessageType::ControlChange, channel, controller, value);
+}
+
+MidiMessage MidiMessage::programChange(uint8_t channel, uint8_t program)
+{
+    return MidiMessage(MidiMessageType::ProgramChange, channel, program);
+}
+
+MidiMessage MidiMessage::channelAftertouch(uint8_t channel, uint8_t pressure)
+{
+    return MidiMessage(MidiMessageType::ChannelAftertouch, channel, pressure);
+}
+
+MidiMessage MidiMessage::pitchBend(uint8_t channel, int16_t value)
+{
+    if (channel > midi_limits::kMaximumChannel)
+    {
+        return MidiMessage(MidiResult::InvalidChannel);
+    }
+    if (value < midi_limits::kPitchBendMinimum || value > midi_limits::kPitchBendMaximum)
+    {
+        return MidiMessage(MidiResult::InvalidDataValue);
+    }
+    const uint16_t raw = static_cast<uint16_t>(value + kPitchBendCentre);
+    const uint8_t leastSignificant = static_cast<uint8_t>(raw & midi_limits::kMaximumDataValue);
+    const uint8_t mostSignificant = static_cast<uint8_t>(raw >> kPitchBendShift);
+    return MidiMessage(MidiMessageType::PitchBend, channel, leastSignificant, mostSignificant);
+}
+
+MidiMessage MidiMessage::clock()
+{
+    return MidiMessage(MidiMessageType::Clock, kRealtimeChannel);
+}
+
+MidiMessage MidiMessage::start()
+{
+    return MidiMessage(MidiMessageType::Start, kRealtimeChannel);
+}
+
+MidiMessage MidiMessage::continuePlayback()
+{
+    return MidiMessage(MidiMessageType::Continue, kRealtimeChannel);
+}
+
+MidiMessage MidiMessage::stop()
+{
+    return MidiMessage(MidiMessageType::Stop, kRealtimeChannel);
+}
+
+MidiMessage MidiMessage::activeSensing()
+{
+    return MidiMessage(MidiMessageType::ActiveSensing, kRealtimeChannel);
+}
+
+MidiMessage MidiMessage::systemReset()
+{
+    return MidiMessage(MidiMessageType::SystemReset, kRealtimeChannel);
 }
 
 int16_t MidiMessage::pitchBendValue() const
