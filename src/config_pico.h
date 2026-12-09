@@ -77,52 +77,57 @@ constexpr size_t kValueParameterCount = 1;  ///< Encoder value targets. 0 when n
 
 namespace detail
 {
-constexpr uint8_t kVolumeController = 7;
-constexpr uint8_t kVolumeInitial = 100;
+    constexpr float kWaveSpread = 1.0f;
+    constexpr float kWavePhase = 0.0f;
+    inline NeoPixelPattern wave(const CRGB &tail, const CRGB &peak, uint32_t periodMilliseconds)
+    {
+        return NeoPixelPattern::wave(tail, peak, periodMilliseconds, kWavePhase, kWaveSpread);
+    }
 
-constexpr uint32_t kSlowPeriodMilliseconds = 4000;
-constexpr uint32_t kFastPeriodMilliseconds = 2000;
-constexpr float kWaveSpread = 1.0f;
-constexpr float kWavePhase = 0.0f;
-
-inline NeoPixelPattern wave(const CRGB& tail, const CRGB& peak, uint32_t periodMilliseconds)
-{
-    return NeoPixelPattern::wave(tail, peak, periodMilliseconds, kWavePhase, kWaveSpread);
-}
 }  // namespace detail
 
 /** @brief Build the LED pattern map. */
 inline PatternMap makePatternMap()
 {
-    const CRGB redTail(6, 0, 0);
-    const CRGB redPeak(60, 0, 0);
+    using detail::wave;
 
-    // One pattern per snap group. Snaps 5 to 8 repeat the colours of snaps 1 to 4.
-    const NeoPixelPattern groupPatterns[manager_limits::kSnapGroupCount] = {
-        detail::wave(CRGB(0, 0, 6), CRGB(0, 0, 60), detail::kSlowPeriodMilliseconds),  // blue
-        detail::wave(CRGB(2, 0, 4), CRGB(20, 0, 40), detail::kFastPeriodMilliseconds),  // purple
-        detail::wave(redTail, redPeak, detail::kSlowPeriodMilliseconds),                // red
-        detail::wave(CRGB(5, 0, 1), CRGB(50, 0, 10), detail::kFastPeriodMilliseconds),  // pink
-    };
-    const NeoPixelPattern recording =
-        detail::wave(redTail, redPeak, detail::kFastPeriodMilliseconds);
+    constexpr uint32_t tSlow = 4000;
+    constexpr uint32_t tFast = 2000;
+
+    constexpr auto redPeak = CRGB(60, 0, 0);
+    constexpr auto redTail = CRGB(6, 0, 0);
+    constexpr auto greenPeak = CRGB(0, 60, 0);
+    constexpr auto greenTail = CRGB(0, 6, 0);
+    constexpr auto bluePeak = CRGB(0, 0, 60);
+    constexpr auto blueTail = CRGB(0, 0, 6);
+    constexpr auto purplePeak = CRGB(20, 0, 40);
+    constexpr auto purpleTail = CRGB(2, 0, 4);
+    constexpr auto pinkPeak = CRGB(50, 0, 10);
+    constexpr auto pinkTail = CRGB(5, 0, 1);
 
     PatternMap map;
-    for (size_t index = 0; index < manager_limits::kSnapCount; ++index)
-    {
-        map.snapActive[index] = groupPatterns[index % manager_limits::kSnapGroupCount];
-    }
+
+    // Snaps 1 to 4: blue, purple, red, pink. Snaps 5 to 8 repeat the colours.
+    map.snapActive[0] = wave(blueTail, bluePeak, tSlow);
+    map.snapActive[1] = wave(purpleTail, purplePeak, tFast);
+    map.snapActive[2] = wave(redTail, redPeak, tSlow);
+    map.snapActive[3] = wave(pinkTail, pinkPeak, tFast);
+    map.snapActive[4] = wave(blueTail, bluePeak, tSlow);
+    map.snapActive[5] = wave(purpleTail, purplePeak, tFast);
+    map.snapActive[6] = wave(redTail, redPeak, tSlow);
+    map.snapActive[7] = wave(pinkTail, pinkPeak, tFast);
     map.snapPassive = NeoPixelPattern::off();
+    
     map.looperEmpty = NeoPixelPattern::off();
+    map.looperRecording = wave(redTail, redPeak, tFast);
+    map.looperPlaying = wave(CRGB(3, 3, 0), CRGB(30, 30, 0), tFast);
+    map.looperOverdubbing = wave(redTail, redPeak, tFast);
     map.looperStopped = NeoPixelPattern::solid(CRGB(0, 40, 0));
-    map.looperPlaying =
-        detail::wave(CRGB(3, 3, 0), CRGB(30, 30, 0), detail::kFastPeriodMilliseconds);
-    map.looperRecording = recording;
-    map.looperOverdubbing = recording;
-    map.stompOn[0] = NeoPixelPattern::solid(CRGB(0, 50, 0));
-    map.stompOn[1] = NeoPixelPattern::solid(CRGB(50, 25, 0));
-    map.stompOn[2] = NeoPixelPattern::solid(CRGB(0, 40, 40));
-    map.stompOn[3] = NeoPixelPattern::solid(CRGB(40, 0, 40));
+
+    map.stompOn[0] = NeoPixelPattern::solid(greenPeak);
+    map.stompOn[1] = NeoPixelPattern::solid(greenPeak);
+    map.stompOn[2] = NeoPixelPattern::solid(greenPeak);
+    map.stompOn[3] = NeoPixelPattern::solid(greenPeak);
     return map;
 }
 
@@ -133,10 +138,10 @@ inline PatternMap makePatternMap()
 inline void makeValueParameters(ValueParameter* parameters)
 {
     parameters[0].label = 'V';
-    parameters[0].controller = detail::kVolumeController;
+    parameters[0].controller = 7;
     parameters[0].minimumValue = 0;
     parameters[0].maximumValue = 127;
     parameters[0].step = 1;
-    parameters[0].value = detail::kVolumeInitial;
+    parameters[0].value = 100;
 }
 }  // namespace config
