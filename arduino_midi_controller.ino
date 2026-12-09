@@ -1,6 +1,6 @@
 /**
  * @file arduino_midi_controller.ino
- * @brief Sketch entry point. Delegates to Application. The board is selected in src/board.h.
+ * @brief Sketch entry point. Delegates to Application. The board is selected in src/config.h.
  */
 #include "src/application.h"
 

@@ -1,6 +1,6 @@
 /**
  * @file application.h
- * @brief Owns and wires every controller component for the board selected in board.h.
+ * @brief Owns and wires every controller component for the board selected in config.h.
  */
 #pragma once
 
@@ -10,7 +10,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "board.h"
+#include "config.h"
 #include "control_hardware.h"
 #include "display.h"
 #include "midi.h"
@@ -29,7 +29,7 @@ enum class ApplicationResult : uint8_t
 };
 
 /**
- * @brief The complete controller for the board selected in board.h.
+ * @brief The complete controller for the board selected in config.h.
  *
  * Non-blocking and heap-free. Call begin() once from setup(), then update() every loop()
  * iteration. On failure an error code is latched on the display (see kErrorCodeBase) and
@@ -60,12 +60,12 @@ public:
     ConfigError configError() const;
 
 private:
-    static constexpr size_t kEncoderControlCount = board::kHasEncoder ? 2 : 0;
-    static constexpr size_t kControlCount = board::kControlButtonCount + kEncoderControlCount;
+    static constexpr size_t kEncoderControlCount = config::kHasEncoder ? 2 : 0;
+    static constexpr size_t kControlCount = config::kControlButtonCount + kEncoderControlCount;
     static constexpr size_t kValueParameterCapacity =
-        board::kValueParameterCount > 0 ? board::kValueParameterCount : 1;
+        config::kValueParameterCount > 0 ? config::kValueParameterCount : 1;
 
-    using StatusDisplay = std::conditional_t<board::kHasDisplay, Tm1637Panel, NullDisplay>;
+    using StatusDisplay = std::conditional_t<config::kHasDisplay, Tm1637Panel, NullDisplay>;
 
     template <size_t... Indices>
     explicit Application(std::index_sequence<Indices...>);
@@ -79,12 +79,12 @@ private:
     MidiControllerConfig makeControllerConfig();
 
     StatusDisplay display_;
-    NeoPixelStrip<board::kNeoPixelDataPin, board::kStripLength * board::kStripCount> strip_;
+    NeoPixelStrip<config::kNeoPixelDataPin, config::kStripLength * config::kStripCount> strip_;
     MidiUsb midi_;
     MidiMap midiMap_;
     PatternMap patternMap_;
     ValueParameter valueParameters_[kValueParameterCapacity];
-    ControlButton controlButtons_[board::kControlButtonCount];
+    ControlButton controlButtons_[config::kControlButtonCount];
     ControlButton encoderSwitch_;  ///< Constructed on every board, only used if kHasEncoder.
     ControlEncoder encoder_;       ///< Constructed on every board, only used if kHasEncoder.
     Control* controls_[kControlCount];

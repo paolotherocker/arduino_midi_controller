@@ -6,24 +6,24 @@
 
 template <size_t... Indices>
 Application::Application(std::index_sequence<Indices...>)
-    : display_(board::kDisplayClockPin,
-               board::kDisplayDataPin,
-               board::kDisplayHangMilliseconds,
-               board::kDisplayBrightness),
+    : display_(config::kDisplayClockPin,
+               config::kDisplayDataPin,
+               config::kDisplayHangMilliseconds,
+               config::kDisplayBrightness),
       strip_(),
-      midi_(board::kProductName),
-      midiMap_(board::makeMidiMap()),
-      patternMap_(board::makePatternMap()),
+      midi_(config::kProductName),
+      midiMap_(config::makeMidiMap()),
+      patternMap_(config::makePatternMap()),
       valueParameters_{},
-      controlButtons_{makeControlButton(board::kControlButtonPins[Indices],
-                                        board::kControlButtonActions[Indices])...},
+      controlButtons_{makeControlButton(config::kControlButtonPins[Indices],
+                                        config::kControlButtonActions[Indices])...},
       // Constructors only store the pins. Pins are configured by begin(), which is skipped
       // for absent hardware.
-      encoderSwitch_(board::kEncoderSwitchPin,
+      encoderSwitch_(config::kEncoderSwitchPin,
                      ControlAction::ValueDisplay,
                      ControlAction::None,
                      ControlAction::ValueToggle),
-      encoder_(board::kEncoderDataPin, board::kEncoderClockPin),
+      encoder_(config::kEncoderDataPin, config::kEncoderClockPin),
       controls_{},
       controller_(makeControllerConfig()),
       started_(false),
@@ -32,10 +32,10 @@ Application::Application(std::index_sequence<Indices...>)
 {
     // MidiController only stores the controls_ address here and reads it in begin().
     collectControls();
-    board::makeValueParameters(valueParameters_);
+    config::makeValueParameters(valueParameters_);
 }
 
-Application::Application() : Application(std::make_index_sequence<board::kControlButtonCount>{})
+Application::Application() : Application(std::make_index_sequence<config::kControlButtonCount>{})
 {
 }
 
@@ -51,7 +51,7 @@ void Application::collectControls()
     {
         controls_[next++] = &controlButton;
     }
-    if constexpr (board::kHasEncoder)
+    if constexpr (config::kHasEncoder)
     {
         controls_[next++] = &encoderSwitch_;
         controls_[next++] = &encoder_;
@@ -67,13 +67,13 @@ MidiControllerConfig Application::makeControllerConfig()
                                 patternMap_,
                                 controls_,
                                 kControlCount,
-                                board::kLedModes,
-                                board::kStripCount,
+                                config::kLedModes,
+                                config::kStripCount,
                                 valueParameters_,
-                                board::kValueParameterCount,
-                                board::kPresetCount,
-                                board::kDefaultSnap,
-                                board::kSendModeMessage};
+                                config::kValueParameterCount,
+                                config::kPresetCount,
+                                config::kDefaultSnap,
+                                config::kSendModeMessage};
 }
 
 ApplicationResult Application::fail(ApplicationResult result)
@@ -91,10 +91,10 @@ ApplicationResult Application::startStrip()
     {
         return ApplicationResult::StripFailed;
     }
-    for (size_t index = 0; index < board::kStripCount; ++index)
+    for (size_t index = 0; index < config::kStripCount; ++index)
     {
         NeoPixelManager::SubsetId subsetId = NeoPixelManager::kUnclaimed;
-        if (strip_.addSubset(subsetId, board::kStripLength) != NeoPixelResult::Ok ||
+        if (strip_.addSubset(subsetId, config::kStripLength) != NeoPixelResult::Ok ||
             subsetId != index)
         {
             return ApplicationResult::StripFailed;
@@ -154,7 +154,7 @@ void Application::update()
         return;
     }
     const uint32_t now = millis();
-    if (static_cast<uint32_t>(now - lastUpdateMilliseconds_) < board::kUpdateIntervalMilliseconds)
+    if (static_cast<uint32_t>(now - lastUpdateMilliseconds_) < config::kUpdateIntervalMilliseconds)
     {
         return;
     }
