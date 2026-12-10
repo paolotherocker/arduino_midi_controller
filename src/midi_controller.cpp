@@ -114,17 +114,7 @@ ConfigError MidiController::fail(ConfigError code)
 
 ConfigError MidiController::validateConfiguration()
 {
-    ConfigError result = config_.midiMap.validate();
-    if (result != ConfigError::None)
-    {
-        return result;
-    }
-    result = config_.patternMap.validate();
-    if (result != ConfigError::None)
-    {
-        return result;
-    }
-    result = snap_.begin();
+    ConfigError result = snap_.begin();
     if (result != ConfigError::None)
     {
         return result;

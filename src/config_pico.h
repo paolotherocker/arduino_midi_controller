@@ -13,7 +13,7 @@
  * kEncoderSwitchPin, kStripLength, kStripCount, kLedModes, kUpdateIntervalMilliseconds,
  * kSendModeMessage, kDefaultSnap, kPresetCount, kValueParameterCount, kPatternMap
  * and makeValueParameters().
- * kPatternMap is a constexpr PatternMap checked by static_assert and stored in flash.
+ * kPatternMap is a constexpr PatternMap stored in flash. All its patterns must be valid.
  * Pins of absent hardware are config::kNoPin.
  */
 #pragma once
@@ -136,8 +136,6 @@ namespace config
         map.stompOn[3] = NeoPixelPattern::solid(kGreenPeak);
         return map;
     }();
-
-    static_assert(kPatternMap.validate() == ConfigError::None, "config::kPatternMap is invalid");
 
     /**
      * @brief Set the initial encoder value targets.

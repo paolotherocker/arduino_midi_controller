@@ -25,8 +25,8 @@ struct MidiControllerConfig
     MidiOutput &output;                        ///< Transport for queued messages.
     NeoPixelManager &pixels;                   ///< LED strip.
     Display &display;                          ///< Status display.
-    const MidiMap &midiMap;                    ///< Messages and default channel.
-    const PatternMap &patternMap;              ///< LED patterns.
+    const MidiMap &midiMap;                    ///< Messages and default channel. Must be fully valid.
+    const PatternMap &patternMap;              ///< LED patterns. Must be fully valid.
     Control *const *controls;                  ///< Controls to poll. Entries must not be null.
     size_t controlCount;                       ///< Number of entries in @p controls.
     const LedMode *ledModes = nullptr;         ///< Mode of each NeoPixel subset, by subset id.
@@ -63,10 +63,12 @@ public:
 
     /**
      * @brief Validate the configuration and blank the LED subsets.
-     * @return None, or the error shown on the display. InvalidMessage means an invalid entry
-     *         in the MIDI map; InvalidPattern means an invalid entry in the pattern map;
-     *         InvalidAction means a null controls array or entry; LedMapSize means more LED
-     *         modes than subsets.
+     *
+     * The MIDI map and pattern map are not checked.
+     * @return None, or the error shown on the display. SnapDefault means an invalid default
+     *         snap; InvalidAction means a null controls array or entry; LedMapSize means more
+     *         LED modes than subsets; ValueRange or ValueUnconfigured means invalid value
+     *         parameters.
      */
     ConfigError begin();
 
