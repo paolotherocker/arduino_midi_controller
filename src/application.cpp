@@ -76,15 +76,14 @@ MidiControllerConfig Application::makeControllerConfig()
 
 bool Application::startStrip()
 {
-    if (strip_.begin() != NeoPixelResult::Ok)
+    if (strip_.begin())
     {
         return true;
     }
     for (size_t index = 0; index < config::kStripCount; ++index)
     {
         NeoPixelManager::SubsetId subsetId = NeoPixelManager::kUnclaimed;
-        if (strip_.addSubset(subsetId, config::kStripLength) != NeoPixelResult::Ok ||
-            subsetId != index)
+        if (strip_.addSubset(subsetId, config::kStripLength) || subsetId != index)
         {
             return true;
         }

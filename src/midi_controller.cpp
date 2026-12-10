@@ -139,8 +139,7 @@ ConfigError MidiController::validateConfiguration()
     const NeoPixelPattern off = NeoPixelPattern::off();
     for (size_t index = 0; index < config_.ledModeCount; ++index)
     {
-        if (config_.pixels.setPattern(off, static_cast<NeoPixelManager::SubsetId>(index)) !=
-            NeoPixelResult::Ok)
+        if (config_.pixels.setPattern(off, static_cast<NeoPixelManager::SubsetId>(index)))
         {
             return ConfigError::LedMapSize;
         }
@@ -273,8 +272,7 @@ void MidiController::refreshLeds()
         {
             continue;
         }
-        if (config_.pixels.setPattern(*pattern, static_cast<NeoPixelManager::SubsetId>(index)) ==
-            NeoPixelResult::Ok)
+        if (!config_.pixels.setPattern(*pattern, static_cast<NeoPixelManager::SubsetId>(index)))
         {
             appliedPatterns_[index] = pattern;
         }

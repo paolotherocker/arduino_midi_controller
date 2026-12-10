@@ -110,24 +110,24 @@ size_t NeoPixelManager::size() const
     return pixelCount_;
 }
 
-NeoPixelResult NeoPixelManager::getPixel(size_t index, CRGB &colour) const
+bool NeoPixelManager::getPixel(size_t index, CRGB &colour) const
 {
     if (index >= pixelCount_)
     {
-        return NeoPixelResult::OutOfRange;
+        return true;
     }
     colour = pixels_[index];
-    return NeoPixelResult::Ok;
+    return false;
 }
 
-NeoPixelResult NeoPixelManager::setPixel(size_t index, const CRGB &colour)
+bool NeoPixelManager::setPixel(size_t index, const CRGB &colour)
 {
     if (index >= pixelCount_)
     {
-        return NeoPixelResult::OutOfRange;
+        return true;
     }
     pixels_[index] = colour;
-    return NeoPixelResult::Ok;
+    return false;
 }
 
 void NeoPixelManager::write()
@@ -135,24 +135,24 @@ void NeoPixelManager::write()
     FastLED.show();
 }
 
-NeoPixelResult NeoPixelManager::addSubset(SubsetId &subsetId, size_t length)
+bool NeoPixelManager::addSubset(SubsetId &subsetId, size_t length)
 {
     if (subsetCount_ >= kMaximumSubsets)
     {
-        return NeoPixelResult::SubsetTableFull;
+        return true;
     }
     const size_t available = remainingPixels();
     const size_t claimed = (length == kRemainingPixels) ? available : length;
     if (claimed > available)
     {
-        return NeoPixelResult::OutOfRange;
+        return true;
     }
     subsets_[subsetCount_].start = cursor_;
     subsets_[subsetCount_].length = claimed;
     cursor_ += claimed;
     subsetId = static_cast<SubsetId>(subsetCount_);
     ++subsetCount_;
-    return NeoPixelResult::Ok;
+    return false;
 }
 
 size_t NeoPixelManager::remainingPixels() const
@@ -160,15 +160,15 @@ size_t NeoPixelManager::remainingPixels() const
     return pixelCount_ - cursor_;
 }
 
-NeoPixelResult NeoPixelManager::subsetLength(SubsetId subsetId, size_t &length) const
+bool NeoPixelManager::subsetLength(SubsetId subsetId, size_t &length) const
 {
     SubsetRange range;
-    const NeoPixelResult result = resolveRange(subsetId, range);
-    if (result == NeoPixelResult::Ok)
+    if (resolveRange(subsetId, range))
     {
-        length = range.length;
+        return true;
     }
-    return result;
+    length = range.length;
+    return false;
 }
 
 void NeoPixelManager::clear()
@@ -184,24 +184,19 @@ void NeoPixelManager::reset()
     cursor_ = 0;
 }
 
-NeoPixelResult NeoPixelManager::setPattern(const NeoPixelPattern &pattern, SubsetId subsetId)
+bool NeoPixelManager::setPattern(const NeoPixelPattern &pattern, SubsetId subsetId)
 {
-    if (!pattern.isValid())
-    {
-        return NeoPixelResult::InvalidPattern;
-    }
     SubsetRange range;
-    const NeoPixelResult result = resolveRange(subsetId, range);
-    if (result != NeoPixelResult::Ok)
+    if (!pattern.isValid() || resolveRange(subsetId, range))
     {
-        return result;
+        return true;
     }
     PatternSlot &slot = slots_[slotIndex(subsetId)];
     slot.pattern = pattern;
     slot.startMilliseconds = millis();
     slot.active = true;
     render(subsetId, slot, 0);
-    return NeoPixelResult::Ok;
+    return false;
 }
 
 void NeoPixelManager::clearPatterns()
@@ -232,20 +227,20 @@ size_t NeoPixelManager::slotIndex(SubsetId subsetId)
     return (subsetId == kUnclaimed) ? kMaximumSubsets : subsetId;
 }
 
-NeoPixelResult NeoPixelManager::resolveRange(SubsetId subsetId, SubsetRange &range) const
+bool NeoPixelManager::resolveRange(SubsetId subsetId, SubsetRange &range) const
 {
     if (subsetId == kUnclaimed)
     {
         range.start = cursor_;
         range.length = remainingPixels();
-        return NeoPixelResult::Ok;
+        return false;
     }
     if (subsetId >= subsetCount_)
     {
-        return NeoPixelResult::UnknownSubset;
+        return true;
     }
     range = subsets_[subsetId];
-    return NeoPixelResult::Ok;
+    return false;
 }
 
 // Unclaimed pixels are re-resolved on every render because addSubset() shrinks them.
@@ -253,7 +248,7 @@ void NeoPixelManager::render(SubsetId subsetId, const PatternSlot &slot,
                              uint32_t elapsedMilliseconds)
 {
     SubsetRange range;
-    if (resolveRange(subsetId, range) != NeoPixelResult::Ok)
+    if (resolveRange(subsetId, range))
     {
         return;
     }

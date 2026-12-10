@@ -9,18 +9,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/** @brief Status codes returned by the NeoPixelManager API. */
-enum class NeoPixelResult : uint8_t
-{
-    Ok,
-    InvalidArgument,
-    OutOfRange,
-    UnknownSubset,
-    SubsetTableFull,
-    InvalidPattern,
-    AlreadyStarted
-};
-
 /**
  * @brief Immutable colour pattern, created with the static factories.
  *
@@ -204,6 +192,8 @@ private:
  * Non-blocking and heap-free. Call update() each frame to recompute animated
  * patterns, then write() to push the buffer to the LEDs. Not interrupt-safe.
  * Instantiate through NeoPixelStrip, which owns the pixel buffer.
+ *
+ * Functions returning bool use false for success and true for failure.
  */
 class NeoPixelManager
 {
@@ -220,11 +210,11 @@ public:
     /** @return Number of pixels on the strip. */
     size_t size() const;
 
-    /** @brief Read a pixel. @return OutOfRange if `index` >= size(). */
-    NeoPixelResult getPixel(size_t index, CRGB &colour) const;
+    /** @brief Read a pixel. @return true if `index` >= size(). */
+    bool getPixel(size_t index, CRGB &colour) const;
 
-    /** @brief Set a pixel in the buffer. @return OutOfRange if `index` >= size(). */
-    NeoPixelResult setPixel(size_t index, const CRGB &colour);
+    /** @brief Set a pixel in the buffer. @return true if `index` >= size(). */
+    bool setPixel(size_t index, const CRGB &colour);
 
     /**
      * @brief Push the buffer to the LEDs.
@@ -237,10 +227,9 @@ public:
      * @brief Claim the next contiguous block of pixels.
      * @param[out] subsetId Receives the new subset id.
      * @param length Pixel count, or kRemainingPixels for all unclaimed pixels.
-     * @return OutOfRange if `length` exceeds the unclaimed pixels,
-     *         SubsetTableFull if kMaximumSubsets subsets exist.
+     * @return true if `length` exceeds the unclaimed pixels or kMaximumSubsets subsets exist.
      */
-    NeoPixelResult addSubset(SubsetId &subsetId, size_t length = kRemainingPixels);
+    bool addSubset(SubsetId &subsetId, size_t length = kRemainingPixels);
 
     /** @return Pixels not yet claimed by any subset. */
     size_t remainingPixels() const;
@@ -249,9 +238,9 @@ public:
      * @brief Length of a subset.
      * @param subsetId Id from addSubset(), or kUnclaimed.
      * @param[out] length Receives the pixel count.
-     * @return UnknownSubset if the id does not exist.
+     * @return true if the id does not exist.
      */
-    NeoPixelResult subsetLength(SubsetId subsetId, size_t &length) const;
+    bool subsetLength(SubsetId subsetId, size_t &length) const;
 
     /** @brief Stop all patterns and blank every pixel. Subsets remain valid. */
     void clear();
@@ -263,9 +252,9 @@ public:
      * @brief Attach a pattern to a subset, replacing any existing one, and render it.
      * @param pattern Valid pattern.
      * @param subsetId Id from addSubset(), or kUnclaimed.
-     * @return InvalidPattern or UnknownSubset on failure.
+     * @return true if the pattern is invalid or the subset does not exist.
      */
-    NeoPixelResult setPattern(const NeoPixelPattern &pattern, SubsetId subsetId = kUnclaimed);
+    bool setPattern(const NeoPixelPattern &pattern, SubsetId subsetId = kUnclaimed);
 
     /** @brief Remove all patterns. Pixels are left unchanged. */
     void clearPatterns();
@@ -294,7 +283,7 @@ private:
     };
 
     static size_t slotIndex(SubsetId subsetId);
-    NeoPixelResult resolveRange(SubsetId subsetId, SubsetRange &range) const;
+    bool resolveRange(SubsetId subsetId, SubsetRange &range) const;
     void render(SubsetId subsetId, const PatternSlot &slot, uint32_t elapsedMilliseconds);
 
     CRGB *pixels_;
@@ -327,18 +316,18 @@ public:
 
     /**
      * @brief Register the strip with FastLED and blank it.
-     * @return AlreadyStarted if called more than once.
+     * @return true if called more than once.
      */
-    NeoPixelResult begin()
+    bool begin()
     {
         if (started_)
         {
-            return NeoPixelResult::AlreadyStarted;
+            return true;
         }
         FastLED.addLeds<WS2812, DataPin, ColourOrder>(buffer_, PixelCount);
         started_ = true;
         clear();
-        return NeoPixelResult::Ok;
+        return false;
     }
 
 private:
