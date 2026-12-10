@@ -111,13 +111,9 @@ class LooperManager
 public:
     LooperManager(const MidiMap& midiMap, const PatternMap& patternMap);
 
-    /** @brief True if the looper action has a message. False for non-looper actions. */
-    bool isAssigned(ControlAction action) const;
-
     /**
      * @brief Advance the state machine.
-     * @return None, InvalidAction (not a looper action) or LooperUnconfigured (no message
-     *         assigned; state is unchanged).
+     * @return None or InvalidAction (not a looper action; state is unchanged).
      */
     ConfigError executeAction(ControlAction action);
 
@@ -145,16 +141,12 @@ class StompManager
 public:
     StompManager(const MidiMap& midiMap, const PatternMap& patternMap);
 
-    /** @brief True if the stomp has on and off messages. False for non-stomp actions. */
-    bool isAssigned(ControlAction action) const;
-
     /** @brief True if the stomp is on. False for non-stomp actions. */
     bool isOn(ControlAction action) const;
 
     /**
      * @brief Toggle a stomp.
-     * @return None, InvalidAction (not a stomp action) or StompUnconfigured (no messages
-     *         assigned; state is unchanged).
+     * @return None or InvalidAction (not a stomp action; state is unchanged).
      */
     ConfigError executeAction(ControlAction action);
 

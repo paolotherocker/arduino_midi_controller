@@ -148,7 +148,7 @@ ConfigError MidiController::validateConfiguration()
             return ConfigError::LedMapSize;
         }
     }
-    return validateActions();
+    return validateValueParameters();
 }
 
 bool MidiController::anyControlReports(ControlAction action) const
@@ -175,40 +175,14 @@ bool MidiController::anyControlReportsRange(ControlAction first, ControlAction l
     return false;
 }
 
-ConfigError MidiController::validateActions()
+ConfigError MidiController::validateValueParameters()
 {
-    const bool valueUsed = anyControlReportsRange(ControlAction::ValueUp, ControlAction::ValueDisplay);
-    if (valueUsed && config_.valueParameterCount == 0)
-    {
-        return ConfigError::ValueUnconfigured;
-    }
     if (config_.valueParameterCount > 0)
     {
-        const ConfigError result = value_.begin();
-        if (result != ConfigError::None)
-        {
-            return result;
-        }
+        return value_.begin();
     }
-    for (uint8_t raw = static_cast<uint8_t>(ControlAction::Stomp1);
-         raw <= static_cast<uint8_t>(ControlAction::Stomp4); ++raw)
-    {
-        const ControlAction action = static_cast<ControlAction>(raw);
-        if (anyControlReports(action) && !stomp_.isAssigned(action))
-        {
-            return ConfigError::StompUnconfigured;
-        }
-    }
-    for (uint8_t raw = static_cast<uint8_t>(ControlAction::LooperRecordOverdub);
-         raw <= static_cast<uint8_t>(ControlAction::LooperClear); ++raw)
-    {
-        const ControlAction action = static_cast<ControlAction>(raw);
-        if (anyControlReports(action) && !looper_.isAssigned(action))
-        {
-            return ConfigError::LooperUnconfigured;
-        }
-    }
-    return ConfigError::None;
+    const bool valueUsed = anyControlReportsRange(ControlAction::ValueUp, ControlAction::ValueDisplay);
+    return valueUsed ? ConfigError::ValueUnconfigured : ConfigError::None;
 }
 
 bool MidiController::enqueue(const MidiMessage& message)

@@ -63,8 +63,9 @@ public:
 
     /**
      * @brief Validate the configuration and blank the LED subsets.
-     * @return None, or the error shown on the display. InvalidAction means a null controls
-     *         array or entry; LedMapSize means more LED modes than subsets.
+     * @return None, or the error shown on the display. InvalidMessage means an invalid entry
+     *         in the MIDI map; InvalidAction means a null controls array or entry; LedMapSize
+     *         means more LED modes than subsets.
      */
     ConfigError begin();
 
@@ -84,7 +85,7 @@ private:
     ConfigError validateConfiguration();
     bool anyControlReports(ControlAction action) const;
     bool anyControlReportsRange(ControlAction first, ControlAction last) const;
-    ConfigError validateActions();
+    ConfigError validateValueParameters();
     ConfigError fail(ConfigError code);
 
     bool enqueue(const MidiMessage& message);

@@ -232,22 +232,12 @@ const MidiMessage* LooperManager::messageFor(ControlAction action) const
     }
 }
 
-bool LooperManager::isAssigned(ControlAction action) const
-{
-    const MidiMessage* message = messageFor(action);
-    return message != nullptr && isMessageAssigned(*message);
-}
-
 ConfigError LooperManager::executeAction(ControlAction action)
 {
     const MidiMessage* message = messageFor(action);
     if (message == nullptr)
     {
         return ConfigError::InvalidAction;
-    }
-    if (!isMessageAssigned(*message))
-    {
-        return ConfigError::LooperUnconfigured;
     }
 
     switch (action)
@@ -325,12 +315,6 @@ StompManager::StompManager(const MidiMap& midiMap, const PatternMap& patternMap)
 {
 }
 
-bool StompManager::isAssigned(ControlAction action) const
-{
-    size_t index = 0;
-    return stompFromAction(action, index) && isMessageAssigned(midiMap_.stompOn[index]);
-}
-
 bool StompManager::isOn(ControlAction action) const
 {
     size_t index = 0;
@@ -343,10 +327,6 @@ ConfigError StompManager::executeAction(ControlAction action)
     if (!stompFromAction(action, index))
     {
         return ConfigError::InvalidAction;
-    }
-    if (!isMessageAssigned(midiMap_.stompOn[index]))
-    {
-        return ConfigError::StompUnconfigured;
     }
     states_[index] = !states_[index];
     lastIndex_ = index;
