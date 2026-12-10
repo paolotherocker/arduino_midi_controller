@@ -1,17 +1,19 @@
 /**
  * @file midi.cpp
- * @brief Implementation of MidiMessage, MidiUart and MidiUsb.
+ * @brief Implementation of MidiMessage encoding, MidiUart and MidiUsb.
  */
 #include "midi.h"
 
 namespace
 {
+using midi_detail::classify;
+using midi_detail::MessageClass;
+
 constexpr uint8_t kChannelMask = 0x0F;
 constexpr uint8_t kStatusNibbleShift = 4;
 constexpr uint8_t kPitchBendShift = 7;
 constexpr int16_t kPitchBendCentre = 8192;
 constexpr uint8_t kRealtimeCodeIndex = 0x0F;
-constexpr uint8_t kRealtimeChannel = 0;
 
 constexpr size_t kLengthRealtime = 1;
 constexpr size_t kLengthTwoBytes = 2;
@@ -19,40 +21,6 @@ constexpr size_t kLengthThreeBytes = 3;
 
 constexpr uint32_t kUartBaudRate = 31250;
 constexpr size_t kUsbPacketLength = 4;
-
-enum class MessageClass : uint8_t
-{
-    Invalid,
-    ChannelTwoData,
-    ChannelOneData,
-    Realtime,
-};
-
-MessageClass classify(MidiMessageType type)
-{
-    switch (type)
-    {
-        case MidiMessageType::NoteOff:
-        case MidiMessageType::NoteOn:
-        case MidiMessageType::PolyAftertouch:
-        case MidiMessageType::ControlChange:
-        case MidiMessageType::PitchBend:
-            return MessageClass::ChannelTwoData;
-        case MidiMessageType::ProgramChange:
-        case MidiMessageType::ChannelAftertouch:
-            return MessageClass::ChannelOneData;
-        case MidiMessageType::Clock:
-        case MidiMessageType::Start:
-        case MidiMessageType::Continue:
-        case MidiMessageType::Stop:
-        case MidiMessageType::ActiveSensing:
-        case MidiMessageType::SystemReset:
-            return MessageClass::Realtime;
-        case MidiMessageType::None:
-            break;
-    }
-    return MessageClass::Invalid;
-}
 
 uint8_t statusByte(MidiMessageType type)
 {
@@ -76,115 +44,6 @@ uint8_t statusByte(MidiMessageType type)
     return 0;
 }
 }  // namespace
-
-MidiMessage::MidiMessage(MidiMessageType type, uint8_t channel, uint8_t firstData, uint8_t secondData)
-{
-    const MessageClass messageClass = classify(type);
-    if (messageClass == MessageClass::Invalid)
-    {
-        return;
-    }
-
-    const bool hasChannel = messageClass != MessageClass::Realtime;
-    if (hasChannel && channel > midi_limits::kMaximumChannel)
-    {
-        status_ = MidiResult::InvalidChannel;
-        return;
-    }
-
-    const bool usesFirst = messageClass != MessageClass::Realtime;
-    const bool usesSecond = messageClass == MessageClass::ChannelTwoData;
-    if ((usesFirst && firstData > midi_limits::kMaximumDataValue) ||
-        (usesSecond && secondData > midi_limits::kMaximumDataValue))
-    {
-        status_ = MidiResult::InvalidDataValue;
-        return;
-    }
-
-    type_ = type;
-    status_ = MidiResult::Ok;
-    channel_ = hasChannel ? channel : 0;
-    firstData_ = usesFirst ? firstData : 0;
-    secondData_ = usesSecond ? secondData : 0;
-}
-
-MidiMessage::MidiMessage(MidiResult failure) : status_(failure) {}
-
-MidiMessage MidiMessage::noteOff(uint8_t channel, uint8_t note, uint8_t velocity)
-{
-    return MidiMessage(MidiMessageType::NoteOff, channel, note, velocity);
-}
-
-MidiMessage MidiMessage::noteOn(uint8_t channel, uint8_t note, uint8_t velocity)
-{
-    return MidiMessage(MidiMessageType::NoteOn, channel, note, velocity);
-}
-
-MidiMessage MidiMessage::polyAftertouch(uint8_t channel, uint8_t note, uint8_t pressure)
-{
-    return MidiMessage(MidiMessageType::PolyAftertouch, channel, note, pressure);
-}
-
-MidiMessage MidiMessage::controlChange(uint8_t channel, uint8_t controller, uint8_t value)
-{
-    return MidiMessage(MidiMessageType::ControlChange, channel, controller, value);
-}
-
-MidiMessage MidiMessage::programChange(uint8_t channel, uint8_t program)
-{
-    return MidiMessage(MidiMessageType::ProgramChange, channel, program);
-}
-
-MidiMessage MidiMessage::channelAftertouch(uint8_t channel, uint8_t pressure)
-{
-    return MidiMessage(MidiMessageType::ChannelAftertouch, channel, pressure);
-}
-
-MidiMessage MidiMessage::pitchBend(uint8_t channel, int16_t value)
-{
-    if (channel > midi_limits::kMaximumChannel)
-    {
-        return MidiMessage(MidiResult::InvalidChannel);
-    }
-    if (value < midi_limits::kPitchBendMinimum || value > midi_limits::kPitchBendMaximum)
-    {
-        return MidiMessage(MidiResult::InvalidDataValue);
-    }
-    const uint16_t raw = static_cast<uint16_t>(value + kPitchBendCentre);
-    const uint8_t leastSignificant = static_cast<uint8_t>(raw & midi_limits::kMaximumDataValue);
-    const uint8_t mostSignificant = static_cast<uint8_t>(raw >> kPitchBendShift);
-    return MidiMessage(MidiMessageType::PitchBend, channel, leastSignificant, mostSignificant);
-}
-
-MidiMessage MidiMessage::clock()
-{
-    return MidiMessage(MidiMessageType::Clock, kRealtimeChannel);
-}
-
-MidiMessage MidiMessage::start()
-{
-    return MidiMessage(MidiMessageType::Start, kRealtimeChannel);
-}
-
-MidiMessage MidiMessage::continuePlayback()
-{
-    return MidiMessage(MidiMessageType::Continue, kRealtimeChannel);
-}
-
-MidiMessage MidiMessage::stop()
-{
-    return MidiMessage(MidiMessageType::Stop, kRealtimeChannel);
-}
-
-MidiMessage MidiMessage::activeSensing()
-{
-    return MidiMessage(MidiMessageType::ActiveSensing, kRealtimeChannel);
-}
-
-MidiMessage MidiMessage::systemReset()
-{
-    return MidiMessage(MidiMessageType::SystemReset, kRealtimeChannel);
-}
 
 int16_t MidiMessage::pitchBendValue() const
 {

@@ -3,7 +3,8 @@
  * @brief Configuration types shared by the state managers: MIDI map, LED pattern map,
  *        value parameters and configuration error codes.
  *
- * Heap-free. All types are plain data and are validated explicitly.
+ * Heap-free. All types are plain data and are validated explicitly. MidiMap is a literal
+ * type and can be defined and validated at compile time.
  */
 #pragma once
 
@@ -37,16 +38,31 @@ constexpr size_t kStompCount = 4;
 }  // namespace manager_limits
 
 /** @brief True if the message is usable. An unassigned optional message is a default MidiMessage. */
-inline bool isMessageAssigned(const MidiMessage& message)
+constexpr bool isMessageAssigned(const MidiMessage& message)
 {
     return message.isValid();
 }
+
+/** @brief Helpers for MidiMap validation. */
+namespace manager_detail
+{
+constexpr bool isUnassigned(const MidiMessage& message)
+{
+    return message.status() == MidiResult::InvalidMessage;
+}
+
+constexpr bool isValidOptional(const MidiMessage& message)
+{
+    return message.isValid() || isUnassigned(message);
+}
+}  // namespace manager_detail
 
 /**
  * @brief The MidiMessage sent for each controller event.
  *
  * Optional entries (looper, stomps) left default-constructed are unassigned.
- * A stomp needs both its on and off message, or neither. Call validate() once at start-up.
+ * A stomp needs both its on and off message, or neither. Call validate() once at start-up,
+ * or in a static_assert when the map is a constexpr constant.
  */
 struct MidiMap
 {
@@ -64,11 +80,47 @@ struct MidiMap
     MidiMessage stompOff[manager_limits::kStompCount];  ///< Optional, paired with stompOn.
 
     /**
-     * @brief Check the map.
+     * @brief Check the map. Usable in constant expressions.
      * @return None, ValueRange (bad channel), InvalidMessage (required message invalid, or an
      *         optional message built from bad arguments) or StompUnconfigured (unpaired stomp).
      */
-    ConfigError validate() const;
+    constexpr ConfigError validate() const
+    {
+        using manager_detail::isValidOptional;
+        if (channel > midi_limits::kMaximumChannel)
+        {
+            return ConfigError::ValueRange;
+        }
+
+        bool requiredValid = snapMode.isValid() && presetUp.isValid() && presetDown.isValid() &&
+                             presetMode.isValid();
+        for (size_t index = 0; index < manager_limits::kSnapCount; ++index)
+        {
+            requiredValid = requiredValid && snap[index].isValid();
+        }
+
+        bool optionalValid = isValidOptional(looperRecordOverdub) && isValidOptional(looperStopPlay) &&
+                             isValidOptional(looperUndo) && isValidOptional(looperClear);
+        for (size_t index = 0; index < manager_limits::kStompCount; ++index)
+        {
+            optionalValid = optionalValid && isValidOptional(stompOn[index]) &&
+                            isValidOptional(stompOff[index]);
+        }
+
+        if (!requiredValid || !optionalValid)
+        {
+            return ConfigError::InvalidMessage;
+        }
+
+        for (size_t index = 0; index < manager_limits::kStompCount; ++index)
+        {
+            if (stompOn[index].isValid() != stompOff[index].isValid())
+            {
+                return ConfigError::StompUnconfigured;
+            }
+        }
+        return ConfigError::None;
+    }
 };
 
 /** @brief NeoPixel patterns for each LED state. Every pattern defaults to off. */

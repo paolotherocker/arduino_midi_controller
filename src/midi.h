@@ -3,7 +3,8 @@
  * @brief MIDI message value type and transmit interfaces (DIN UART, USB).
  *
  * Messages are encoded to raw MIDI bytes and written directly to the transport.
- * All calls are non-blocking and must be made from loop() only (not interrupt-safe).
+ * MidiMessage is a literal type: messages can be built and validated at compile time.
+ * All transport calls are non-blocking and must be made from loop() only (not interrupt-safe).
  * System exclusive is not supported. No dynamic memory is used.
  *
  * Adding a transport (for example BLE-MIDI): derive from MidiOutput and write
@@ -61,18 +62,57 @@ constexpr int16_t kPitchBendMinimum = -8192;
 constexpr int16_t kPitchBendMaximum = 8191;
 }  // namespace midi_limits
 
+/** @brief Internal helpers shared by MidiMessage and the encoder. */
+namespace midi_detail
+{
+enum class MessageClass : uint8_t
+{
+    Invalid,
+    ChannelTwoData,
+    ChannelOneData,
+    Realtime,
+};
+
+constexpr MessageClass classify(MidiMessageType type)
+{
+    switch (type)
+    {
+        case MidiMessageType::NoteOff:
+        case MidiMessageType::NoteOn:
+        case MidiMessageType::PolyAftertouch:
+        case MidiMessageType::ControlChange:
+        case MidiMessageType::PitchBend:
+            return MessageClass::ChannelTwoData;
+        case MidiMessageType::ProgramChange:
+        case MidiMessageType::ChannelAftertouch:
+            return MessageClass::ChannelOneData;
+        case MidiMessageType::Clock:
+        case MidiMessageType::Start:
+        case MidiMessageType::Continue:
+        case MidiMessageType::Stop:
+        case MidiMessageType::ActiveSensing:
+        case MidiMessageType::SystemReset:
+            return MessageClass::Realtime;
+        case MidiMessageType::None:
+            break;
+    }
+    return MessageClass::Invalid;
+}
+}  // namespace midi_detail
+
 /**
  * @brief Immutable MIDI message, validated on construction.
  *
  * Check status() after construction. If it is not Ok, type() is None and
  * send() rejects the message with the same status. The static factory
- * functions are the preferred way to build messages.
+ * functions are the preferred way to build messages. Construction, factories
+ * and accessors are constexpr.
  */
 class MidiMessage
 {
 public:
     /** @brief Creates an invalid message (status InvalidMessage). */
-    MidiMessage() = default;
+    constexpr MidiMessage() = default;
 
     /**
      * @brief Creates and validates a message.
@@ -96,7 +136,36 @@ public:
      * @param secondData Second data byte, see table. Ignored if unused.
      * @note Failure sets status() to InvalidChannel, InvalidDataValue or InvalidMessage.
      */
-    MidiMessage(MidiMessageType type, uint8_t channel, uint8_t firstData = 0, uint8_t secondData = 0);
+    constexpr MidiMessage(MidiMessageType type, uint8_t channel, uint8_t firstData = 0, uint8_t secondData = 0)
+    {
+        const midi_detail::MessageClass messageClass = midi_detail::classify(type);
+        if (messageClass == midi_detail::MessageClass::Invalid)
+        {
+            return;
+        }
+
+        const bool hasChannel = messageClass != midi_detail::MessageClass::Realtime;
+        if (hasChannel && channel > midi_limits::kMaximumChannel)
+        {
+            status_ = MidiResult::InvalidChannel;
+            return;
+        }
+
+        const bool usesFirst = hasChannel;
+        const bool usesSecond = messageClass == midi_detail::MessageClass::ChannelTwoData;
+        if ((usesFirst && firstData > midi_limits::kMaximumDataValue) ||
+            (usesSecond && secondData > midi_limits::kMaximumDataValue))
+        {
+            status_ = MidiResult::InvalidDataValue;
+            return;
+        }
+
+        type_ = type;
+        status_ = MidiResult::Ok;
+        channel_ = hasChannel ? channel : 0;
+        firstData_ = usesFirst ? firstData : 0;
+        secondData_ = usesSecond ? secondData : 0;
+    }
 
     /**
      * @name Factory functions
@@ -106,67 +175,99 @@ public:
      */
 
     /** @brief Note off. @param channel 0 to 15. @param note 0 to 127. @param velocity Release velocity, 0 to 127. */
-    static MidiMessage noteOff(uint8_t channel, uint8_t note, uint8_t velocity = 0);
+    static constexpr MidiMessage noteOff(uint8_t channel, uint8_t note, uint8_t velocity = 0)
+    {
+        return MidiMessage(MidiMessageType::NoteOff, channel, note, velocity);
+    }
 
     /** @brief Note on. @param channel 0 to 15. @param note 0 to 127. @param velocity 0 to 127. */
-    static MidiMessage noteOn(uint8_t channel, uint8_t note, uint8_t velocity);
+    static constexpr MidiMessage noteOn(uint8_t channel, uint8_t note, uint8_t velocity)
+    {
+        return MidiMessage(MidiMessageType::NoteOn, channel, note, velocity);
+    }
 
     /** @brief Polyphonic aftertouch. @param channel 0 to 15. @param note 0 to 127. @param pressure 0 to 127. */
-    static MidiMessage polyAftertouch(uint8_t channel, uint8_t note, uint8_t pressure);
+    static constexpr MidiMessage polyAftertouch(uint8_t channel, uint8_t note, uint8_t pressure)
+    {
+        return MidiMessage(MidiMessageType::PolyAftertouch, channel, note, pressure);
+    }
 
     /** @brief Control change. @param channel 0 to 15. @param controller 0 to 127. @param value 0 to 127. */
-    static MidiMessage controlChange(uint8_t channel, uint8_t controller, uint8_t value);
+    static constexpr MidiMessage controlChange(uint8_t channel, uint8_t controller, uint8_t value)
+    {
+        return MidiMessage(MidiMessageType::ControlChange, channel, controller, value);
+    }
 
     /** @brief Program change. @param channel 0 to 15. @param program 0 to 127. */
-    static MidiMessage programChange(uint8_t channel, uint8_t program);
+    static constexpr MidiMessage programChange(uint8_t channel, uint8_t program)
+    {
+        return MidiMessage(MidiMessageType::ProgramChange, channel, program);
+    }
 
     /** @brief Channel aftertouch. @param channel 0 to 15. @param pressure 0 to 127. */
-    static MidiMessage channelAftertouch(uint8_t channel, uint8_t pressure);
+    static constexpr MidiMessage channelAftertouch(uint8_t channel, uint8_t pressure)
+    {
+        return MidiMessage(MidiMessageType::ChannelAftertouch, channel, pressure);
+    }
 
     /**
      * @brief Pitch bend.
      * @param channel 0 to 15.
      * @param value Signed bend, midi_limits::kPitchBendMinimum to kPitchBendMaximum. 0 is centre.
      */
-    static MidiMessage pitchBend(uint8_t channel, int16_t value);
+    static constexpr MidiMessage pitchBend(uint8_t channel, int16_t value)
+    {
+        if (channel > midi_limits::kMaximumChannel)
+        {
+            return MidiMessage(MidiResult::InvalidChannel);
+        }
+        if (value < midi_limits::kPitchBendMinimum || value > midi_limits::kPitchBendMaximum)
+        {
+            return MidiMessage(MidiResult::InvalidDataValue);
+        }
+        const uint16_t raw = static_cast<uint16_t>(value + kPitchBendCentre);
+        const uint8_t leastSignificant = static_cast<uint8_t>(raw & midi_limits::kMaximumDataValue);
+        const uint8_t mostSignificant = static_cast<uint8_t>(raw >> kPitchBendShift);
+        return MidiMessage(MidiMessageType::PitchBend, channel, leastSignificant, mostSignificant);
+    }
 
     /** @brief Realtime timing clock. */
-    static MidiMessage clock();
+    static constexpr MidiMessage clock() { return MidiMessage(MidiMessageType::Clock, kRealtimeChannel); }
 
     /** @brief Realtime start. */
-    static MidiMessage start();
+    static constexpr MidiMessage start() { return MidiMessage(MidiMessageType::Start, kRealtimeChannel); }
 
     /** @brief Realtime continue. */
-    static MidiMessage continuePlayback();
+    static constexpr MidiMessage continuePlayback() { return MidiMessage(MidiMessageType::Continue, kRealtimeChannel); }
 
     /** @brief Realtime stop. */
-    static MidiMessage stop();
+    static constexpr MidiMessage stop() { return MidiMessage(MidiMessageType::Stop, kRealtimeChannel); }
 
     /** @brief Realtime active sensing. */
-    static MidiMessage activeSensing();
+    static constexpr MidiMessage activeSensing() { return MidiMessage(MidiMessageType::ActiveSensing, kRealtimeChannel); }
 
     /** @brief Realtime system reset. */
-    static MidiMessage systemReset();
+    static constexpr MidiMessage systemReset() { return MidiMessage(MidiMessageType::SystemReset, kRealtimeChannel); }
 
     /** @} */
 
     /** @brief Validation result from construction. */
-    MidiResult status() const { return status_; }
+    constexpr MidiResult status() const { return status_; }
 
     /** @brief Returns true if status() is Ok. */
-    bool isValid() const { return status_ == MidiResult::Ok; }
+    constexpr bool isValid() const { return status_ == MidiResult::Ok; }
 
     /** @brief Message type, or None if invalid. */
-    MidiMessageType type() const { return type_; }
+    constexpr MidiMessageType type() const { return type_; }
 
     /** @brief Zero-based channel. Zero for realtime messages. */
-    uint8_t channel() const { return channel_; }
+    constexpr uint8_t channel() const { return channel_; }
 
     /** @brief First data byte. Zero if unused. */
-    uint8_t firstData() const { return firstData_; }
+    constexpr uint8_t firstData() const { return firstData_; }
 
     /** @brief Second data byte. Zero if unused. */
-    uint8_t secondData() const { return secondData_; }
+    constexpr uint8_t secondData() const { return secondData_; }
 
     /** @brief Signed pitch bend, -8192 to 8191. Meaningful for PitchBend only. */
     int16_t pitchBendValue() const;
@@ -187,8 +288,12 @@ public:
     MidiResult encode(uint8_t* buffer, size_t capacity, size_t& encodedLength) const;
 
 private:
+    static constexpr uint8_t kPitchBendShift = 7;
+    static constexpr int16_t kPitchBendCentre = 8192;
+    static constexpr uint8_t kRealtimeChannel = 0;
+
     /** @brief Creates an invalid message carrying the given failure status. */
-    explicit MidiMessage(MidiResult failure);
+    explicit constexpr MidiMessage(MidiResult failure) : status_(failure) {}
 
     MidiMessageType type_ = MidiMessageType::None;
     MidiResult status_ = MidiResult::InvalidMessage;
