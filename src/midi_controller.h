@@ -79,8 +79,8 @@ public:
     /** @brief Result of the latest transport send attempt. */
     MidiResult lastSendResult() const;
 
-    /** @brief Result of the latest display refresh. */
-    DisplayResult lastDisplayResult() const;
+    /** @brief True if the latest display refresh failed. */
+    bool lastDisplayFailed() const;
 
 private:
     ConfigError validateConfiguration();
@@ -116,5 +116,5 @@ private:
 
     ConfigError error_;
     MidiResult lastSendResult_;
-    DisplayResult lastDisplayResult_;
+    bool lastDisplayFailed_;
 };

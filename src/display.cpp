@@ -13,7 +13,6 @@ namespace
     constexpr uint8_t kSegmentDash = 0x40;
     constexpr uint8_t kSegmentLetterE = 0x79;
     constexpr uint8_t kMaximumPreset = 99;
-    constexpr uint8_t kMaximumSnap = 9;
     constexpr uint8_t kDecimalBase = 10;
     constexpr uint8_t kHundred = 100;
     constexpr uint8_t kLetterCount = 26;
@@ -33,33 +32,26 @@ namespace
 
     uint8_t encodeDigit(uint8_t digit) { return kDigitSegments[digit % kDecimalBase]; }
 
-    bool encodeLabel(char label, uint8_t &segments)
+    // Characters with no segment pattern encode as blank.
+    uint8_t encodeLabel(char label)
     {
         if (label >= '0' && label <= '9')
         {
-            segments = encodeDigit(static_cast<uint8_t>(label - '0'));
+            return encodeDigit(static_cast<uint8_t>(label - '0'));
         }
-        else if (label >= 'A' && label <= 'Z')
+        if (label >= 'A' && label <= 'Z')
         {
-            segments = kLetterSegments[label - 'A'];
+            return kLetterSegments[label - 'A'];
         }
-        else if (label >= 'a' && label <= 'z')
+        if (label >= 'a' && label <= 'z')
         {
-            segments = kLetterSegments[label - 'a'];
+            return kLetterSegments[label - 'a'];
         }
-        else if (label == '-')
+        if (label == '-')
         {
-            segments = kSegmentDash;
+            return kSegmentDash;
         }
-        else if (label == ' ')
-        {
-            segments = kSegmentBlank;
-        }
-        else
-        {
-            return false;
-        }
-        return true;
+        return kSegmentBlank;
     }
 
 } // namespace
@@ -77,39 +69,26 @@ Tm1637StatusDisplay::Tm1637StatusDisplay(TM1637Display &driver,
       shownValid_(false),
       shownSegments_{} {}
 
-DisplayResult Tm1637StatusDisplay::begin()
+bool Tm1637StatusDisplay::begin()
 {
-    if (brightness_ > kMaximumBrightness)
-    {
-        return DisplayResult::InvalidArgument;
-    }
     driver_.setBrightness(brightness_);
     const uint8_t blank[kDigitCount] = {
         kSegmentBlank, kSegmentBlank, kSegmentBlank, kSegmentBlank};
     writeIfChanged(blank);
-    return DisplayResult::Ok;
+    return false;
 }
 
-DisplayResult Tm1637StatusDisplay::refresh(uint8_t preset,
-                                           uint8_t snap,
-                                           const ValueReadout *touchedValue,
-                                           uint32_t nowMilliseconds)
+bool Tm1637StatusDisplay::refresh(uint8_t preset,
+                                  uint8_t snap,
+                                  const ValueReadout *touchedValue,
+                                  uint32_t nowMilliseconds)
 {
     if (errorLatched_)
     {
-        return DisplayResult::Ok;
-    }
-    if (snap > kMaximumSnap)
-    {
-        return DisplayResult::InvalidArgument;
+        return false;
     }
     if (touchedValue != nullptr)
     {
-        uint8_t labelSegments = kSegmentBlank;
-        if (!encodeLabel(touchedValue->label, labelSegments))
-        {
-            return DisplayResult::UnsupportedLabel;
-        }
         valueReadout_ = *touchedValue;
         valueActive_ = true;
         valueTouchedAtMilliseconds_ = nowMilliseconds;
@@ -126,7 +105,7 @@ DisplayResult Tm1637StatusDisplay::refresh(uint8_t preset,
         const uint8_t value = valueReadout_.value;
         const uint8_t hundreds = value / kHundred;
         const uint8_t tens = (value / kDecimalBase) % kDecimalBase;
-        encodeLabel(valueReadout_.label, segments[0]);
+        segments[0] = encodeLabel(valueReadout_.label);
         segments[1] = hundreds > 0 ? encodeDigit(hundreds) : kSegmentBlank;
         segments[2] = (hundreds > 0 || tens > 0) ? encodeDigit(tens) : kSegmentBlank;
         segments[3] = encodeDigit(value);
@@ -142,10 +121,10 @@ DisplayResult Tm1637StatusDisplay::refresh(uint8_t preset,
         segments[3] = encodeDigit(snap);
     }
     writeIfChanged(segments);
-    return DisplayResult::Ok;
+    return false;
 }
 
-DisplayResult Tm1637StatusDisplay::showError(uint8_t code)
+bool Tm1637StatusDisplay::showError(uint8_t code)
 {
     errorLatched_ = true;
     const uint8_t segments[kDigitCount] = {
@@ -154,7 +133,7 @@ DisplayResult Tm1637StatusDisplay::showError(uint8_t code)
         encodeDigit((code / kDecimalBase) % kDecimalBase),
         encodeDigit(code)};
     writeIfChanged(segments);
-    return DisplayResult::Ok;
+    return false;
 }
 
 void Tm1637StatusDisplay::writeIfChanged(const uint8_t (&segments)[kDigitCount])

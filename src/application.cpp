@@ -106,7 +106,7 @@ bool Application::startControls()
 
 bool Application::begin()
 {
-    if (display_.begin() != DisplayResult::Ok)
+    if (display_.begin())
     {
         return true;
     }

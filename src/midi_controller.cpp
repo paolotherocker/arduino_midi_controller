@@ -77,7 +77,7 @@ MidiController::MidiController(const MidiControllerConfig &config)
       outputReadyMilliseconds_(0),
       error_(ConfigError::None),
       lastSendResult_(MidiResult::Ok),
-      lastDisplayResult_(DisplayResult::Ok)
+      lastDisplayFailed_(false)
 {
 }
 
@@ -97,9 +97,9 @@ MidiResult MidiController::lastSendResult() const
     return lastSendResult_;
 }
 
-DisplayResult MidiController::lastDisplayResult() const
+bool MidiController::lastDisplayFailed() const
 {
-    return lastDisplayResult_;
+    return lastDisplayFailed_;
 }
 
 ConfigError MidiController::fail(ConfigError code)
@@ -377,7 +377,7 @@ void MidiController::update()
     }
 
     refreshLeds();
-    lastDisplayResult_ = config_.display.refresh(preset_.value(), snap_.value(), touchedValue, now);
+    lastDisplayFailed_ = config_.display.refresh(preset_.value(), snap_.value(), touchedValue, now);
     config_.pixels.update();
     config_.pixels.write();
     sendNextMessage(now);

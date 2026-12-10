@@ -7,14 +7,6 @@
 #include <Arduino.h>
 #include <TM1637Display.h>
 
-/** Outcome of a display operation. */
-enum class DisplayResult : uint8_t
-{
-    Ok,               ///< Operation succeeded.
-    InvalidArgument,  ///< An argument or configuration value is out of range.
-    UnsupportedLabel, ///< The display cannot render the value label.
-};
-
 /** A value target and its current value, for a transient read-out. */
 struct ValueReadout
 {
@@ -28,6 +20,7 @@ struct ValueReadout
  * Implementations decide what to show and when. Methods are non-blocking
  * apart from the short bus transfer needed for a change; nothing is
  * written when nothing changed. Not interrupt-safe; call from loop() only.
+ * Methods that can fail return a bool: false on success, true on failure.
  */
 class Display
 {
@@ -39,21 +32,21 @@ public:
      * @param touchedValue Value target selected or changed this cycle, or
      *        nullptr if none. Copied; need not outlive the call.
      * @param nowMilliseconds Current time from millis().
-     * @return Ok, or the reason the update was rejected.
+     * @return false on success, true on failure.
      */
-    virtual DisplayResult refresh(uint8_t preset,
-                                  uint8_t snap,
-                                  const ValueReadout *touchedValue,
-                                  uint32_t nowMilliseconds) = 0;
+    virtual bool refresh(uint8_t preset,
+                         uint8_t snap,
+                         const ValueReadout *touchedValue,
+                         uint32_t nowMilliseconds) = 0;
 
     /**
      * @brief Shows an error code and latches it.
      *
      * Later refresh() calls leave the display unchanged.
      * @param code Error code, 0 to 255.
-     * @return Ok, or the reason the update was rejected.
+     * @return false on success, true on failure.
      */
-    virtual DisplayResult showError(uint8_t code) = 0;
+    virtual bool showError(uint8_t code) = 0;
 
 protected:
     ~Display() = default; ///< Not deletable through the interface.
@@ -70,7 +63,6 @@ class Tm1637StatusDisplay final : public Display
 {
 public:
     static constexpr uint8_t kDigitCount = 4;
-    static constexpr uint8_t kMaximumBrightness = 7;
     static constexpr uint8_t kDefaultBrightness = 3;
     static constexpr uint32_t kDefaultHangDurationMilliseconds = 1000;
 
@@ -87,25 +79,29 @@ public:
 
     /**
      * @brief Applies brightness and blanks the display.
-     * @return Ok, or InvalidArgument if the brightness is above 7.
+     * @return false on success, true on failure.
      * @note The driver does not report bus errors.
      */
-    DisplayResult begin();
+    bool begin();
 
     /**
      * @brief Shows "pp-s", or the value read-out while it is current.
      *
-     * Presets above 99 show as 99. Does nothing once an error is shown.
-     * @return InvalidArgument if snap is above 9, UnsupportedLabel if the
-     *         label has no segment pattern; the display is left unchanged.
+     * Presets above 99 show as 99. Snaps above 9 show their last digit.
+     * A label with no segment pattern shows as a blank. Does nothing once
+     * an error is shown.
+     * @return false on success, true on failure.
      */
-    DisplayResult refresh(uint8_t preset,
-                          uint8_t snap,
-                          const ValueReadout *touchedValue,
-                          uint32_t nowMilliseconds) override;
+    bool refresh(uint8_t preset,
+                 uint8_t snap,
+                 const ValueReadout *touchedValue,
+                 uint32_t nowMilliseconds) override;
 
-    /** @brief Shows "Eccc" and latches it. Codes are zero padded. */
-    DisplayResult showError(uint8_t code) override;
+    /**
+     * @brief Shows "Eccc" and latches it. Codes are zero padded.
+     * @return false on success, true on failure.
+     */
+    bool showError(uint8_t code) override;
 
 private:
     void writeIfChanged(const uint8_t (&segments)[kDigitCount]);
@@ -149,17 +145,17 @@ public:
     Tm1637Panel &operator=(const Tm1637Panel &) = delete;
 
     /** @brief See Tm1637StatusDisplay::begin(). */
-    DisplayResult begin() { return status_.begin(); }
+    bool begin() { return status_.begin(); }
 
-    DisplayResult refresh(uint8_t preset,
-                          uint8_t snap,
-                          const ValueReadout *touchedValue,
-                          uint32_t nowMilliseconds) override
+    bool refresh(uint8_t preset,
+                 uint8_t snap,
+                 const ValueReadout *touchedValue,
+                 uint32_t nowMilliseconds) override
     {
         return status_.refresh(preset, snap, touchedValue, nowMilliseconds);
     }
 
-    DisplayResult showError(uint8_t code) override { return status_.showError(code); }
+    bool showError(uint8_t code) override { return status_.showError(code); }
 
 private:
     TM1637Display driver_;
@@ -176,15 +172,12 @@ public:
     NullDisplay(const NullDisplay &) = delete;
     NullDisplay &operator=(const NullDisplay &) = delete;
 
-    /** @return Always Ok. */
-    DisplayResult begin() { return DisplayResult::Ok; }
+    /** @return Always false. */
+    bool begin() { return false; }
 
-    /** @return Always Ok. */
-    DisplayResult refresh(uint8_t, uint8_t, const ValueReadout *, uint32_t) override
-    {
-        return DisplayResult::Ok;
-    }
+    /** @return Always false. */
+    bool refresh(uint8_t, uint8_t, const ValueReadout *, uint32_t) override { return false; }
 
-    /** @return Always Ok. */
-    DisplayResult showError(uint8_t) override { return DisplayResult::Ok; }
+    /** @return Always false. */
+    bool showError(uint8_t) override { return false; }
 };
