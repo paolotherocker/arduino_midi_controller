@@ -25,8 +25,7 @@ Application::Application(std::index_sequence<Indices...>)
       controls_{},
       controller_(makeControllerConfig()),
       started_(false),
-      lastUpdateMilliseconds_(0),
-      configError_(ConfigError::None)
+      lastUpdateMilliseconds_(0)
 {
     // MidiController only stores the controls_ address here and reads it in begin().
     collectControls();
@@ -118,8 +117,7 @@ bool Application::begin()
     {
         return true;
     }
-    configError_ = controller_.begin();
-    if (configError_ != ConfigError::None)
+    if (controller_.begin())
     {
         return true;
     }
@@ -141,9 +139,4 @@ void Application::update()
     }
     lastUpdateMilliseconds_ = now;
     controller_.update();
-}
-
-ConfigError Application::configError() const
-{
-    return configError_;
 }

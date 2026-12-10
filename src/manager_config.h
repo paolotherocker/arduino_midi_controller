@@ -1,10 +1,10 @@
 /**
  * @file manager_config.h
- * @brief Configuration types shared by the state managers: MIDI map, LED pattern map,
- *        value parameters and configuration error codes.
+ * @brief Configuration types shared by the state managers: MIDI map, LED pattern map and
+ *        value parameters.
  *
  * Heap-free. All types are plain data. MidiMap and PatternMap are literal types and can be
- * defined at compile time. They are not validated: every entry must be set to a valid value.
+ * defined at compile time. Nothing is validated: every entry must be set to a valid value.
  */
 #pragma once
 
@@ -13,23 +13,6 @@
 
 #include "midi.h"
 #include "neopixel_manager.h"
-
-/**
- * @brief Error codes returned by the managers and shown on the display. None means success.
- * @note Numeric values are the codes shown on the display and are stable.
- */
-enum class ConfigError : uint8_t
-{
-    None = 0,
-    LedMapSize = 1,
-    ValueRange = 2,
-    ValueUnconfigured = 3,
-    QueueOverflow = 4,
-    SnapDefault = 6,
-    InvalidAction = 8,  ///< The action does not belong to the manager.
-    InvalidMessage = 9, ///< Reserved. Not returned by the library.
-    InvalidPattern = 10 ///< Reserved. Not returned by the library.
-};
 
 /** @brief Fixed counts for the controller layout. */
 namespace manager_limits
@@ -98,7 +81,7 @@ struct PatternMap
     }
 };
 
-/** @brief A value target: one MIDI control change with a range. */
+/** @brief A value target: one MIDI control change with a range. Not checked. */
 struct ValueParameter
 {
     static constexpr uint8_t kDefaultChannel = UINT8_MAX; ///< Use MidiMap::channel.

@@ -37,16 +37,13 @@ public:
     Application &operator=(const Application &) = delete;
 
     /**
-     * @brief Start all components and validate the configuration. Call once.
+     * @brief Start all components. Call once.
      * @return false on success, true on failure.
      */
     bool begin();
 
     /** @brief Run the controller at most once per the configured update interval. */
     void update();
-
-    /** @brief Configuration error from MidiController, or None. */
-    ConfigError configError() const;
 
 private:
     static constexpr size_t kEncoderControlCount = config::kHasEncoder ? 2 : 0;
@@ -78,5 +75,4 @@ private:
 
     bool started_;
     uint32_t lastUpdateMilliseconds_;
-    ConfigError configError_;
 };
