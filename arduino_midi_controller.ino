@@ -14,10 +14,8 @@ void setup()
     static Application application;
 
     runningApplication = &application;
-    if (runningApplication->begin() != ApplicationResult::Ok)
-    {
-        // The failure is latched on the display (if fitted) and update() then does nothing.
-    }
+    // On failure begin() returns true and update() then does nothing.
+    runningApplication->begin();
 }
 
 void loop()

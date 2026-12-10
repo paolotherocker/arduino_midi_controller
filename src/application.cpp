@@ -74,20 +74,11 @@ MidiControllerConfig Application::makeControllerConfig()
                                 config::kSendModeMessage};
 }
 
-ApplicationResult Application::fail(ApplicationResult result)
-{
-    strip_.clear();
-    strip_.write();
-    // The failure is already latched; a display fault cannot be reported any further.
-    display_.showError(static_cast<uint8_t>(kErrorCodeBase + static_cast<uint8_t>(result)));
-    return result;
-}
-
-ApplicationResult Application::startStrip()
+bool Application::startStrip()
 {
     if (strip_.begin() != NeoPixelResult::Ok)
     {
-        return ApplicationResult::StripFailed;
+        return true;
     }
     for (size_t index = 0; index < config::kStripCount; ++index)
     {
@@ -95,54 +86,47 @@ ApplicationResult Application::startStrip()
         if (strip_.addSubset(subsetId, config::kStripLength) != NeoPixelResult::Ok ||
             subsetId != index)
         {
-            return ApplicationResult::StripFailed;
+            return true;
         }
     }
-    return ApplicationResult::Ok;
+    return false;
 }
 
-ApplicationResult Application::startControls()
+bool Application::startControls()
 {
     for (Control *control : controls_)
     {
-        if (control->begin() != ControlResult::Ok)
+        if (control->begin())
         {
-            return ApplicationResult::ControlFailed;
+            return true;
         }
     }
-    return ApplicationResult::Ok;
+    return false;
 }
 
-ApplicationResult Application::begin()
+bool Application::begin()
 {
     if (display_.begin() != DisplayResult::Ok)
     {
-        return ApplicationResult::DisplayFailed;
+        return true;
     }
     // USB MIDI is registered first so it is ready before the host enumerates the device.
     if (midi_.begin() != MidiResult::Ok)
     {
-        return fail(ApplicationResult::MidiFailed);
+        return true;
     }
-    ApplicationResult result = startStrip();
-    if (result != ApplicationResult::Ok)
+    if (startStrip() || startControls())
     {
-        return fail(result);
-    }
-    result = startControls();
-    if (result != ApplicationResult::Ok)
-    {
-        return fail(result);
+        return true;
     }
     configError_ = controller_.begin();
     if (configError_ != ConfigError::None)
     {
-        // MidiController has already blanked the strip and shown its own error code.
-        return ApplicationResult::ConfigurationError;
+        return true;
     }
     started_ = true;
     lastUpdateMilliseconds_ = millis();
-    return ApplicationResult::Ok;
+    return false;
 }
 
 void Application::update()

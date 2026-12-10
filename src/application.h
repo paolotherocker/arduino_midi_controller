@@ -17,25 +17,13 @@
 #include "midi_controller.h"
 #include "neopixel_manager.h"
 
-/** @brief Outcome of Application::begin(). */
-enum class ApplicationResult : uint8_t
-{
-    Ok,
-    DisplayFailed,     ///< Display rejected its settings. No error can be shown.
-    StripFailed,       ///< Strip could not be started or divided into subsets.
-    MidiFailed,        ///< USB MIDI interface could not be registered.
-    ControlFailed,     ///< A control rejected its settings.
-    ConfigurationError ///< MidiController rejected the configuration. See configError().
-};
-
 /**
  * @brief The complete controller for the board selected in config.h.
  *
  * Non-blocking and heap-free. Call begin() once from setup(), then update() every loop()
- * iteration. On failure an error code is latched on the display (see kErrorCodeBase) and
- * update() does nothing. Not interrupt-safe. A board without a display or encoder simply
- * does not register them. The MIDI map and the LED pattern map are the compile-time
- * constants config::kMidiMap and config::kPatternMap, stored in flash.
+ * iteration. If begin() fails, update() does nothing. Not interrupt-safe. A board without a
+ * display or encoder simply does not register them. The MIDI map and the LED pattern map are
+ * the compile-time constants config::kMidiMap and config::kPatternMap, stored in flash.
  *
  * @note Construct with static storage duration, after core start-up (for example a function
  *       local static in setup()). Not copyable.
@@ -43,16 +31,16 @@ enum class ApplicationResult : uint8_t
 class Application final
 {
 public:
-    /** @brief Display code for startup failures: kErrorCodeBase + ApplicationResult. */
-    static constexpr uint8_t kErrorCodeBase = 20;
-
     Application();
 
     Application(const Application &) = delete;
     Application &operator=(const Application &) = delete;
 
-    /** @brief Start all components and validate the configuration. Call once. */
-    ApplicationResult begin();
+    /**
+     * @brief Start all components and validate the configuration. Call once.
+     * @return false on success, true on failure.
+     */
+    bool begin();
 
     /** @brief Run the controller at most once per the configured update interval. */
     void update();
@@ -73,9 +61,8 @@ private:
 
     static ControlButton makeControlButton(uint8_t pin, const ControlButtonActions &actions);
 
-    ApplicationResult fail(ApplicationResult result);
-    ApplicationResult startStrip();
-    ApplicationResult startControls();
+    bool startStrip();
+    bool startControls();
     void collectControls();
     MidiControllerConfig makeControllerConfig();
 

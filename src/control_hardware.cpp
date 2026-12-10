@@ -24,7 +24,7 @@ Button::Button(uint8_t pin, uint8_t inputMode, uint32_t debounceMilliseconds,
       state_(State::Idle),
       pendingEvent_(ButtonEvent::None) {}
 
-ControlResult Button::begin()
+bool Button::begin()
 {
     pinMode(pin_, inputMode_);
     lastLevelHigh_ = (digitalRead(pin_) == HIGH);
@@ -32,7 +32,7 @@ ControlResult Button::begin()
     state_ = State::Idle;
     pendingEvent_ = ButtonEvent::None;
     initialised_ = true;
-    return ControlResult::Ok;
+    return false;
 }
 
 void Button::update()
@@ -106,7 +106,7 @@ uint8_t KY040::readStatus() const
     return static_cast<uint8_t>((data << 1) | clock);
 }
 
-ControlResult KY040::begin()
+bool KY040::begin()
 {
     pinMode(dataPin_, inputMode_);
     pinMode(clockPin_, inputMode_);
@@ -122,7 +122,7 @@ ControlResult KY040::begin()
     counterClockwiseTransition_ =
         static_cast<uint8_t>((rest << kStatusBitsPerState) | (rest ^ kDataBit));
     initialised_ = true;
-    return ControlResult::Ok;
+    return false;
 }
 
 void KY040::update()
@@ -193,7 +193,7 @@ ControlButton::ControlButton(uint8_t pin, ControlAction actionPressed,
 {
 }
 
-ControlResult ControlButton::begin()
+bool ControlButton::begin()
 {
     return button_.begin();
 }
@@ -239,7 +239,7 @@ ControlEncoder::ControlEncoder(uint8_t dataPin, uint8_t clockPin,
 {
 }
 
-ControlResult ControlEncoder::begin()
+bool ControlEncoder::begin()
 {
     return encoder_.begin();
 }
