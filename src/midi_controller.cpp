@@ -6,59 +6,61 @@
 
 namespace
 {
-constexpr uint32_t kMessageIntervalMilliseconds = 8;
-constexpr uint32_t kOutputSyncDelayMilliseconds = 500;
+    constexpr uint32_t kMessageIntervalMilliseconds = 8;
+    constexpr uint32_t kOutputSyncDelayMilliseconds = 500;
 
-bool inRange(uint8_t value, uint8_t first, uint8_t last)
-{
-    return value >= first && value <= last;
-}
+    bool inRange(uint8_t value, uint8_t first, uint8_t last)
+    {
+        return value >= first && value <= last;
+    }
 
-bool isSnapAction(ControlAction action)
-{
-    return inRange(static_cast<uint8_t>(action), static_cast<uint8_t>(ControlAction::Snap1And2),
-                   static_cast<uint8_t>(ControlAction::Snap7And8));
-}
+    bool isSnapAction(ControlAction action)
+    {
+        return inRange(static_cast<uint8_t>(action), static_cast<uint8_t>(ControlAction::Snap1And2),
+                       static_cast<uint8_t>(ControlAction::Snap7And8));
+    }
 
-bool isLooperAction(ControlAction action)
-{
-    return inRange(static_cast<uint8_t>(action), static_cast<uint8_t>(ControlAction::LooperRecordOverdub),
-                   static_cast<uint8_t>(ControlAction::LooperClear));
-}
+    bool isLooperAction(ControlAction action)
+    {
+        return inRange(static_cast<uint8_t>(action), static_cast<uint8_t>(ControlAction::LooperRecordOverdub),
+                       static_cast<uint8_t>(ControlAction::LooperClear));
+    }
 
-bool isValueAction(ControlAction action)
-{
-    return inRange(static_cast<uint8_t>(action), static_cast<uint8_t>(ControlAction::ValueUp),
-                   static_cast<uint8_t>(ControlAction::ValueDisplay));
-}
+    bool isValueAction(ControlAction action)
+    {
+        return inRange(static_cast<uint8_t>(action), static_cast<uint8_t>(ControlAction::ValueUp),
+                       static_cast<uint8_t>(ControlAction::ValueDisplay));
+    }
 
-bool isStompAction(ControlAction action)
-{
-    return inRange(static_cast<uint8_t>(action), static_cast<uint8_t>(ControlAction::Stomp1),
-                   static_cast<uint8_t>(ControlAction::Stomp4));
-}
+    bool isStompAction(ControlAction action)
+    {
+        return inRange(static_cast<uint8_t>(action), static_cast<uint8_t>(ControlAction::Stomp1),
+                       static_cast<uint8_t>(ControlAction::Stomp4));
+    }
 
-bool isSnapMode(LedMode mode)
-{
-    return inRange(static_cast<uint8_t>(mode), static_cast<uint8_t>(LedMode::Snap1And2),
-                   static_cast<uint8_t>(LedMode::Snap7And8));
-}
+    bool isSnapMode(LedMode mode)
+    {
+        return inRange(static_cast<uint8_t>(mode), static_cast<uint8_t>(LedMode::Snap1And2),
+                       static_cast<uint8_t>(LedMode::Snap7And8));
+    }
 
-bool isStompMode(LedMode mode)
-{
-    return inRange(static_cast<uint8_t>(mode), static_cast<uint8_t>(LedMode::Stomp1),
-                   static_cast<uint8_t>(LedMode::Stomp4));
-}
+    bool isStompMode(LedMode mode)
+    {
+        return inRange(static_cast<uint8_t>(mode), static_cast<uint8_t>(LedMode::Stomp1),
+                       static_cast<uint8_t>(LedMode::Stomp4));
+    }
 
-static_assert(static_cast<uint8_t>(ControlAction::LooperClear) -
-                      static_cast<uint8_t>(ControlAction::LooperRecordOverdub) == 3,
-              "Looper actions must be contiguous");
-static_assert(static_cast<uint8_t>(ControlAction::ValueDisplay) -
-                      static_cast<uint8_t>(ControlAction::ValueUp) == 3,
-              "Value actions must be contiguous");
-}  // namespace
+    static_assert(static_cast<uint8_t>(ControlAction::LooperClear) -
+                          static_cast<uint8_t>(ControlAction::LooperRecordOverdub) ==
+                      3,
+                  "Looper actions must be contiguous");
+    static_assert(static_cast<uint8_t>(ControlAction::ValueDisplay) -
+                          static_cast<uint8_t>(ControlAction::ValueUp) ==
+                      3,
+                  "Value actions must be contiguous");
+} // namespace
 
-MidiController::MidiController(const MidiControllerConfig& config)
+MidiController::MidiController(const MidiControllerConfig &config)
     : config_(config),
       snap_(config.midiMap, config.patternMap, config.defaultSnap),
       preset_(config.midiMap, config.presetCount),
@@ -185,7 +187,7 @@ ConfigError MidiController::validateValueParameters()
     return valueUsed ? ConfigError::ValueUnconfigured : ConfigError::None;
 }
 
-bool MidiController::enqueue(const MidiMessage& message)
+bool MidiController::enqueue(const MidiMessage &message)
 {
     if (queueCount_ >= kMessageQueueCapacity)
     {
@@ -249,7 +251,7 @@ ConfigError MidiController::handleAction(ControlAction action)
     return queued ? ConfigError::None : ConfigError::QueueOverflow;
 }
 
-const NeoPixelPattern* MidiController::patternFor(LedMode ledMode) const
+const NeoPixelPattern *MidiController::patternFor(LedMode ledMode) const
 {
     if (isSnapMode(ledMode))
     {
@@ -271,7 +273,7 @@ void MidiController::refreshLeds()
     // Re-applying an unchanged pattern would restart its animation clock.
     for (size_t index = 0; index < config_.ledModeCount; ++index)
     {
-        const NeoPixelPattern* pattern = patternFor(config_.ledModes[index]);
+        const NeoPixelPattern *pattern = patternFor(config_.ledModes[index]);
         if (pattern == nullptr || pattern == appliedPatterns_[index])
         {
             continue;
@@ -346,7 +348,7 @@ void MidiController::update()
     }
 
     ValueReadout readout{};
-    const ValueReadout* touchedValue = nullptr;
+    const ValueReadout *touchedValue = nullptr;
     for (size_t index = 0; index < config_.controlCount; ++index)
     {
         const ControlAction action = config_.controls[index]->update();
@@ -362,7 +364,7 @@ void MidiController::update()
         }
         if (isValueAction(action))
         {
-            const ValueParameter& parameter = value_.current();
+            const ValueParameter &parameter = value_.current();
             readout.label = parameter.label;
             readout.value = parameter.value;
             touchedValue = &readout;

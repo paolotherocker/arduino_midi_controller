@@ -32,7 +32,7 @@ public:
      * @param patternMap LED patterns.
      * @param defaultSnap Snap (1 to 8) selected at start-up and by reset().
      */
-    SnapManager(const MidiMap& midiMap, const PatternMap& patternMap, uint8_t defaultSnap = 1);
+    SnapManager(const MidiMap &midiMap, const PatternMap &patternMap, uint8_t defaultSnap = 1);
 
     /** @brief Validate configuration. @return None or SnapDefault (falls back to snap 1). */
     ConfigError begin();
@@ -44,20 +44,20 @@ public:
     ConfigError executeAction(ControlAction action);
 
     /** @brief Message sent before a snap when mode messages are enabled. */
-    const MidiMessage& snapModeMessage() const;
+    const MidiMessage &snapModeMessage() const;
 
     /** @brief Message for the current snap. */
-    const MidiMessage& message() const;
+    const MidiMessage &message() const;
 
     /** @brief Current snap, 1 to 8. */
     uint8_t value() const;
 
     /** @brief Active snap pattern for the active group, otherwise the passive pattern. */
-    const NeoPixelPattern& pattern(LedMode ledMode) const;
+    const NeoPixelPattern &pattern(LedMode ledMode) const;
 
 private:
-    const MidiMap& midiMap_;
-    const PatternMap& patternMap_;
+    const MidiMap &midiMap_;
+    const PatternMap &patternMap_;
     uint8_t defaultSnap_;
     bool defaultValid_;
     bool secondary_[manager_limits::kSnapGroupCount];
@@ -74,25 +74,25 @@ public:
      * @param presetCount Number of presets, at least 1 (smaller values become 1).
      * @param initial Starting preset, clamped to 1 to presetCount.
      */
-    PresetManager(const MidiMap& midiMap, uint8_t presetCount = 8, uint8_t initial = 1);
+    PresetManager(const MidiMap &midiMap, uint8_t presetCount = 8, uint8_t initial = 1);
 
     /** @brief Message sent when entering preset mode. */
-    const MidiMessage& presetModeMessage() const;
+    const MidiMessage &presetModeMessage() const;
 
     /** @brief Apply PresetUp or PresetDown. @return None or InvalidAction. */
     ConfigError executeAction(ControlAction action);
 
     /** @brief Message for the latest action. */
-    const MidiMessage& message() const;
+    const MidiMessage &message() const;
 
     /** @brief Current preset, 1 to presetCount. */
     uint8_t value() const;
 
 private:
-    const MidiMap& midiMap_;
+    const MidiMap &midiMap_;
     uint8_t presetCount_;
     uint8_t value_;
-    const MidiMessage* message_;
+    const MidiMessage *message_;
 };
 
 /** @brief Looper transport state. */
@@ -109,7 +109,7 @@ enum class LooperState : uint8_t
 class LooperManager
 {
 public:
-    LooperManager(const MidiMap& midiMap, const PatternMap& patternMap);
+    LooperManager(const MidiMap &midiMap, const PatternMap &patternMap);
 
     /**
      * @brief Advance the state machine.
@@ -118,28 +118,28 @@ public:
     ConfigError executeAction(ControlAction action);
 
     /** @brief Message for the latest action. */
-    const MidiMessage& message() const;
+    const MidiMessage &message() const;
 
     /** @brief Current transport state. */
     LooperState state() const;
 
     /** @brief Pattern for the current state. */
-    const NeoPixelPattern& pattern() const;
+    const NeoPixelPattern &pattern() const;
 
 private:
-    const MidiMessage* messageFor(ControlAction action) const;
+    const MidiMessage *messageFor(ControlAction action) const;
 
-    const MidiMap& midiMap_;
-    const PatternMap& patternMap_;
+    const MidiMap &midiMap_;
+    const PatternMap &patternMap_;
     LooperState state_;
-    const MidiMessage* message_;
+    const MidiMessage *message_;
 };
 
 /** @brief Four independent on/off stomps. Each press toggles one stomp. */
 class StompManager
 {
 public:
-    StompManager(const MidiMap& midiMap, const PatternMap& patternMap);
+    StompManager(const MidiMap &midiMap, const PatternMap &patternMap);
 
     /** @brief True if the stomp is on. False for non-stomp actions. */
     bool isOn(ControlAction action) const;
@@ -151,14 +151,14 @@ public:
     ConfigError executeAction(ControlAction action);
 
     /** @brief On or off message for the most recently toggled stomp. */
-    const MidiMessage& message() const;
+    const MidiMessage &message() const;
 
     /** @brief Stomp pattern while on, otherwise a shared off pattern. */
-    const NeoPixelPattern& pattern(LedMode ledMode) const;
+    const NeoPixelPattern &pattern(LedMode ledMode) const;
 
 private:
-    const MidiMap& midiMap_;
-    const PatternMap& patternMap_;
+    const MidiMap &midiMap_;
+    const PatternMap &patternMap_;
     bool states_[manager_limits::kStompCount];
     size_t lastIndex_;
 };
@@ -172,11 +172,11 @@ public:
      * @param parameters Array owned by the caller. Values are updated in place.
      * @param parameterCount Number of entries in @p parameters.
      */
-    ValueManager(const MidiMap& midiMap, ValueParameter* parameters, size_t parameterCount);
+    ValueManager(const MidiMap &midiMap, ValueParameter *parameters, size_t parameterCount);
 
     /** @brief Construct from a fixed-size array. */
     template <size_t Count>
-    ValueManager(const MidiMap& midiMap, ValueParameter (&parameters)[Count])
+    ValueManager(const MidiMap &midiMap, ValueParameter (&parameters)[Count])
         : ValueManager(midiMap, parameters, Count)
     {
     }
@@ -196,14 +196,14 @@ public:
     ConfigError executeAction(ControlAction action);
 
     /** @brief The selected parameter. Valid only after a successful begin(). */
-    const ValueParameter& current() const;
+    const ValueParameter &current() const;
 
     /** @brief Control change for the selected parameter, or an invalid message before begin(). */
     MidiMessage message() const;
 
 private:
-    const MidiMap& midiMap_;
-    ValueParameter* parameters_;
+    const MidiMap &midiMap_;
+    ValueParameter *parameters_;
     size_t parameterCount_;
     size_t index_;
     bool ready_;

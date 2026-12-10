@@ -21,11 +21,11 @@
 enum class ApplicationResult : uint8_t
 {
     Ok,
-    DisplayFailed,      ///< Display rejected its settings. No error can be shown.
-    StripFailed,        ///< Strip could not be started or divided into subsets.
-    MidiFailed,         ///< USB MIDI interface could not be registered.
-    ControlFailed,      ///< A control rejected its settings.
-    ConfigurationError  ///< MidiController rejected the configuration. See configError().
+    DisplayFailed,     ///< Display rejected its settings. No error can be shown.
+    StripFailed,       ///< Strip could not be started or divided into subsets.
+    MidiFailed,        ///< USB MIDI interface could not be registered.
+    ControlFailed,     ///< A control rejected its settings.
+    ConfigurationError ///< MidiController rejected the configuration. See configError().
 };
 
 /**
@@ -47,8 +47,8 @@ public:
 
     Application();
 
-    Application(const Application&) = delete;
-    Application& operator=(const Application&) = delete;
+    Application(const Application &) = delete;
+    Application &operator=(const Application &) = delete;
 
     /** @brief Start all components and validate the configuration. Call once. */
     ApplicationResult begin();
@@ -70,7 +70,7 @@ private:
     template <size_t... Indices>
     explicit Application(std::index_sequence<Indices...>);
 
-    static ControlButton makeControlButton(uint8_t pin, const ControlButtonActions& actions);
+    static ControlButton makeControlButton(uint8_t pin, const ControlButtonActions &actions);
 
     ApplicationResult fail(ApplicationResult result);
     ApplicationResult startStrip();
@@ -84,9 +84,9 @@ private:
     PatternMap patternMap_;
     ValueParameter valueParameters_[kValueParameterCapacity];
     ControlButton controlButtons_[config::kControlButtonCount];
-    ControlButton encoderSwitch_;  ///< Constructed on every board, only used if kHasEncoder.
-    ControlEncoder encoder_;       ///< Constructed on every board, only used if kHasEncoder.
-    Control* controls_[kControlCount];
+    ControlButton encoderSwitch_; ///< Constructed on every board, only used if kHasEncoder.
+    ControlEncoder encoder_;      ///< Constructed on every board, only used if kHasEncoder.
+    Control *controls_[kControlCount];
     MidiController controller_;
 
     bool started_;

@@ -22,20 +22,20 @@
  */
 struct MidiControllerConfig
 {
-    MidiOutput& output;             ///< Transport for queued messages.
-    NeoPixelManager& pixels;        ///< LED strip.
-    Display& display;               ///< Status display.
-    const MidiMap& midiMap;         ///< Messages and default channel.
-    const PatternMap& patternMap;   ///< LED patterns.
-    Control* const* controls;       ///< Controls to poll. Entries must not be null.
-    size_t controlCount;            ///< Number of entries in @p controls.
-    const LedMode* ledModes = nullptr;  ///< Mode of each NeoPixel subset, by subset id.
-    size_t ledModeCount = 0;            ///< Number of entries in @p ledModes, at most NeoPixelManager::kMaximumSubsets.
-    ValueParameter* valueParameters = nullptr;  ///< Value targets. Values are updated in place.
-    size_t valueParameterCount = 0;             ///< Number of entries in @p valueParameters.
-    uint8_t presetCount = 8;        ///< Number of presets.
-    uint8_t defaultSnap = 1;        ///< Snap (1 to 8) at start-up and after each preset change.
-    bool sendModeMessage = false;   ///< Send the snap mode message before each snap message.
+    MidiOutput &output;                        ///< Transport for queued messages.
+    NeoPixelManager &pixels;                   ///< LED strip.
+    Display &display;                          ///< Status display.
+    const MidiMap &midiMap;                    ///< Messages and default channel.
+    const PatternMap &patternMap;              ///< LED patterns.
+    Control *const *controls;                  ///< Controls to poll. Entries must not be null.
+    size_t controlCount;                       ///< Number of entries in @p controls.
+    const LedMode *ledModes = nullptr;         ///< Mode of each NeoPixel subset, by subset id.
+    size_t ledModeCount = 0;                   ///< Number of entries in @p ledModes, at most NeoPixelManager::kMaximumSubsets.
+    ValueParameter *valueParameters = nullptr; ///< Value targets. Values are updated in place.
+    size_t valueParameterCount = 0;            ///< Number of entries in @p valueParameters.
+    uint8_t presetCount = 8;                   ///< Number of presets.
+    uint8_t defaultSnap = 1;                   ///< Snap (1 to 8) at start-up and after each preset change.
+    bool sendModeMessage = false;              ///< Send the snap mode message before each snap message.
 };
 
 /**
@@ -56,10 +56,10 @@ public:
     static constexpr size_t kMessageQueueCapacity = 32;
 
     /** @param config Dependencies and options. Copied; referenced objects are not. */
-    explicit MidiController(const MidiControllerConfig& config);
+    explicit MidiController(const MidiControllerConfig &config);
 
-    MidiController(const MidiController&) = delete;
-    MidiController& operator=(const MidiController&) = delete;
+    MidiController(const MidiController &) = delete;
+    MidiController &operator=(const MidiController &) = delete;
 
     /**
      * @brief Validate the configuration and blank the LED subsets.
@@ -88,13 +88,13 @@ private:
     ConfigError validateValueParameters();
     ConfigError fail(ConfigError code);
 
-    bool enqueue(const MidiMessage& message);
+    bool enqueue(const MidiMessage &message);
     bool queueSnap();
     ConfigError handleAction(ControlAction action);
     void refreshLeds();
     void syncOutputState(uint32_t nowMilliseconds);
     void sendNextMessage(uint32_t nowMilliseconds);
-    const NeoPixelPattern* patternFor(LedMode ledMode) const;
+    const NeoPixelPattern *patternFor(LedMode ledMode) const;
 
     MidiControllerConfig config_;
     SnapManager snap_;
@@ -103,7 +103,7 @@ private:
     StompManager stomp_;
     ValueManager value_;
 
-    const NeoPixelPattern* appliedPatterns_[NeoPixelManager::kMaximumSubsets];
+    const NeoPixelPattern *appliedPatterns_[NeoPixelManager::kMaximumSubsets];
     MidiMessage queue_[kMessageQueueCapacity];
     size_t queueHead_;
     size_t queueCount_;

@@ -8,16 +8,18 @@
 #include <TM1637Display.h>
 
 /** Outcome of a display operation. */
-enum class DisplayResult : uint8_t {
-    Ok,                ///< Operation succeeded.
-    InvalidArgument,   ///< An argument or configuration value is out of range.
-    UnsupportedLabel,  ///< The display cannot render the value label.
+enum class DisplayResult : uint8_t
+{
+    Ok,               ///< Operation succeeded.
+    InvalidArgument,  ///< An argument or configuration value is out of range.
+    UnsupportedLabel, ///< The display cannot render the value label.
 };
 
 /** A value target and its current value, for a transient read-out. */
-struct ValueReadout {
-    char label;     ///< Single character identifying the target, e.g. 'V'.
-    uint8_t value;  ///< Current value, 0 to 127.
+struct ValueReadout
+{
+    char label;    ///< Single character identifying the target, e.g. 'V'.
+    uint8_t value; ///< Current value, 0 to 127.
 };
 
 /**
@@ -27,7 +29,8 @@ struct ValueReadout {
  * apart from the short bus transfer needed for a change; nothing is
  * written when nothing changed. Not interrupt-safe; call from loop() only.
  */
-class Display {
+class Display
+{
 public:
     /**
      * @brief Updates the display. Call every control cycle.
@@ -40,7 +43,7 @@ public:
      */
     virtual DisplayResult refresh(uint8_t preset,
                                   uint8_t snap,
-                                  const ValueReadout* touchedValue,
+                                  const ValueReadout *touchedValue,
                                   uint32_t nowMilliseconds) = 0;
 
     /**
@@ -53,7 +56,7 @@ public:
     virtual DisplayResult showError(uint8_t code) = 0;
 
 protected:
-    ~Display() = default;  ///< Not deletable through the interface.
+    ~Display() = default; ///< Not deletable through the interface.
 };
 
 /**
@@ -63,7 +66,8 @@ protected:
  * Uses the TM1637 library by Avishay Orpaz. Segments are written only
  * when the content changes, because the library bit-bangs the bus.
  */
-class Tm1637StatusDisplay final : public Display {
+class Tm1637StatusDisplay final : public Display
+{
 public:
     static constexpr uint8_t kDigitCount = 4;
     static constexpr uint8_t kMaximumBrightness = 7;
@@ -77,7 +81,7 @@ public:
      * @param brightness Brightness, 0 to 7.
      */
     explicit Tm1637StatusDisplay(
-        TM1637Display& driver,
+        TM1637Display &driver,
         uint32_t hangDurationMilliseconds = kDefaultHangDurationMilliseconds,
         uint8_t brightness = kDefaultBrightness);
 
@@ -97,7 +101,7 @@ public:
      */
     DisplayResult refresh(uint8_t preset,
                           uint8_t snap,
-                          const ValueReadout* touchedValue,
+                          const ValueReadout *touchedValue,
                           uint32_t nowMilliseconds) override;
 
     /** @brief Shows "Eccc" and latches it. Codes are zero padded. */
@@ -106,7 +110,7 @@ public:
 private:
     void writeIfChanged(const uint8_t (&segments)[kDigitCount]);
 
-    TM1637Display& driver_;
+    TM1637Display &driver_;
     const uint32_t hangDurationMilliseconds_;
     const uint8_t brightness_;
     ValueReadout valueReadout_;
@@ -123,7 +127,8 @@ private:
  * Construction configures the pins, so create it only when the display is fitted.
  * Same constructor signature as NullDisplay.
  */
-class Tm1637Panel final : public Display {
+class Tm1637Panel final : public Display
+{
 public:
     /**
      * @param clockPin TM1637 CLK pin.
@@ -140,15 +145,15 @@ public:
     {
     }
 
-    Tm1637Panel(const Tm1637Panel&) = delete;
-    Tm1637Panel& operator=(const Tm1637Panel&) = delete;
+    Tm1637Panel(const Tm1637Panel &) = delete;
+    Tm1637Panel &operator=(const Tm1637Panel &) = delete;
 
     /** @brief See Tm1637StatusDisplay::begin(). */
     DisplayResult begin() { return status_.begin(); }
 
     DisplayResult refresh(uint8_t preset,
                           uint8_t snap,
-                          const ValueReadout* touchedValue,
+                          const ValueReadout *touchedValue,
                           uint32_t nowMilliseconds) override
     {
         return status_.refresh(preset, snap, touchedValue, nowMilliseconds);
@@ -162,19 +167,20 @@ private:
 };
 
 /** @brief Display that does nothing, for boards without a display. Never touches a pin. */
-class NullDisplay final : public Display {
+class NullDisplay final : public Display
+{
 public:
     /** @brief Arguments are ignored. They match Tm1637Panel so the two are interchangeable. */
     NullDisplay(uint8_t, uint8_t, uint32_t, uint8_t) {}
 
-    NullDisplay(const NullDisplay&) = delete;
-    NullDisplay& operator=(const NullDisplay&) = delete;
+    NullDisplay(const NullDisplay &) = delete;
+    NullDisplay &operator=(const NullDisplay &) = delete;
 
     /** @return Always Ok. */
     DisplayResult begin() { return DisplayResult::Ok; }
 
     /** @return Always Ok. */
-    DisplayResult refresh(uint8_t, uint8_t, const ValueReadout*, uint32_t) override
+    DisplayResult refresh(uint8_t, uint8_t, const ValueReadout *, uint32_t) override
     {
         return DisplayResult::Ok;
     }

@@ -38,7 +38,7 @@ Application::Application() : Application(std::make_index_sequence<config::kContr
 {
 }
 
-ControlButton Application::makeControlButton(uint8_t pin, const ControlButtonActions& actions)
+ControlButton Application::makeControlButton(uint8_t pin, const ControlButtonActions &actions)
 {
     return ControlButton(pin, actions.actionPressed, actions.actionShort, actions.actionLong);
 }
@@ -46,7 +46,7 @@ ControlButton Application::makeControlButton(uint8_t pin, const ControlButtonAct
 void Application::collectControls()
 {
     size_t next = 0;
-    for (ControlButton& controlButton : controlButtons_)
+    for (ControlButton &controlButton : controlButtons_)
     {
         controls_[next++] = &controlButton;
     }
@@ -104,7 +104,7 @@ ApplicationResult Application::startStrip()
 
 ApplicationResult Application::startControls()
 {
-    for (Control* control : controls_)
+    for (Control *control : controls_)
     {
         if (control->begin() != ControlResult::Ok)
         {

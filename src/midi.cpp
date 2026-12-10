@@ -6,44 +6,58 @@
 
 namespace
 {
-using midi_detail::classify;
-using midi_detail::MessageClass;
+    using midi_detail::classify;
+    using midi_detail::MessageClass;
 
-constexpr uint8_t kChannelMask = 0x0F;
-constexpr uint8_t kStatusNibbleShift = 4;
-constexpr uint8_t kPitchBendShift = 7;
-constexpr int16_t kPitchBendCentre = 8192;
-constexpr uint8_t kRealtimeCodeIndex = 0x0F;
+    constexpr uint8_t kChannelMask = 0x0F;
+    constexpr uint8_t kStatusNibbleShift = 4;
+    constexpr uint8_t kPitchBendShift = 7;
+    constexpr int16_t kPitchBendCentre = 8192;
+    constexpr uint8_t kRealtimeCodeIndex = 0x0F;
 
-constexpr size_t kLengthRealtime = 1;
-constexpr size_t kLengthTwoBytes = 2;
-constexpr size_t kLengthThreeBytes = 3;
+    constexpr size_t kLengthRealtime = 1;
+    constexpr size_t kLengthTwoBytes = 2;
+    constexpr size_t kLengthThreeBytes = 3;
 
-constexpr uint32_t kUartBaudRate = 31250;
-constexpr size_t kUsbPacketLength = 4;
+    constexpr uint32_t kUartBaudRate = 31250;
+    constexpr size_t kUsbPacketLength = 4;
 
-uint8_t statusByte(MidiMessageType type)
-{
-    switch (type)
+    uint8_t statusByte(MidiMessageType type)
     {
-        case MidiMessageType::NoteOff: return 0x80;
-        case MidiMessageType::NoteOn: return 0x90;
-        case MidiMessageType::PolyAftertouch: return 0xA0;
-        case MidiMessageType::ControlChange: return 0xB0;
-        case MidiMessageType::ProgramChange: return 0xC0;
-        case MidiMessageType::ChannelAftertouch: return 0xD0;
-        case MidiMessageType::PitchBend: return 0xE0;
-        case MidiMessageType::Clock: return 0xF8;
-        case MidiMessageType::Start: return 0xFA;
-        case MidiMessageType::Continue: return 0xFB;
-        case MidiMessageType::Stop: return 0xFC;
-        case MidiMessageType::ActiveSensing: return 0xFE;
-        case MidiMessageType::SystemReset: return 0xFF;
-        case MidiMessageType::None: break;
+        switch (type)
+        {
+        case MidiMessageType::NoteOff:
+            return 0x80;
+        case MidiMessageType::NoteOn:
+            return 0x90;
+        case MidiMessageType::PolyAftertouch:
+            return 0xA0;
+        case MidiMessageType::ControlChange:
+            return 0xB0;
+        case MidiMessageType::ProgramChange:
+            return 0xC0;
+        case MidiMessageType::ChannelAftertouch:
+            return 0xD0;
+        case MidiMessageType::PitchBend:
+            return 0xE0;
+        case MidiMessageType::Clock:
+            return 0xF8;
+        case MidiMessageType::Start:
+            return 0xFA;
+        case MidiMessageType::Continue:
+            return 0xFB;
+        case MidiMessageType::Stop:
+            return 0xFC;
+        case MidiMessageType::ActiveSensing:
+            return 0xFE;
+        case MidiMessageType::SystemReset:
+            return 0xFF;
+        case MidiMessageType::None:
+            break;
+        }
+        return 0;
     }
-    return 0;
-}
-}  // namespace
+} // namespace
 
 int16_t MidiMessage::pitchBendValue() const
 {
@@ -55,10 +69,14 @@ size_t MidiMessage::length() const
 {
     switch (classify(type_))
     {
-        case MessageClass::ChannelTwoData: return kLengthThreeBytes;
-        case MessageClass::ChannelOneData: return kLengthTwoBytes;
-        case MessageClass::Realtime: return kLengthRealtime;
-        case MessageClass::Invalid: break;
+    case MessageClass::ChannelTwoData:
+        return kLengthThreeBytes;
+    case MessageClass::ChannelOneData:
+        return kLengthTwoBytes;
+    case MessageClass::Realtime:
+        return kLengthRealtime;
+    case MessageClass::Invalid:
+        break;
     }
     return 0;
 }
@@ -67,18 +85,18 @@ uint8_t MidiMessage::usbCodeIndex() const
 {
     switch (classify(type_))
     {
-        case MessageClass::ChannelTwoData:
-        case MessageClass::ChannelOneData:
-            return static_cast<uint8_t>(statusByte(type_) >> kStatusNibbleShift);
-        case MessageClass::Realtime:
-            return kRealtimeCodeIndex;
-        case MessageClass::Invalid:
-            break;
+    case MessageClass::ChannelTwoData:
+    case MessageClass::ChannelOneData:
+        return static_cast<uint8_t>(statusByte(type_) >> kStatusNibbleShift);
+    case MessageClass::Realtime:
+        return kRealtimeCodeIndex;
+    case MessageClass::Invalid:
+        break;
     }
     return 0;
 }
 
-MidiResult MidiMessage::encode(uint8_t* buffer, size_t capacity, size_t& encodedLength) const
+MidiResult MidiMessage::encode(uint8_t *buffer, size_t capacity, size_t &encodedLength) const
 {
     if (!isValid())
     {
@@ -104,7 +122,7 @@ MidiResult MidiMessage::encode(uint8_t* buffer, size_t capacity, size_t& encoded
     return MidiResult::Ok;
 }
 
-MidiUart::MidiUart(HardwareSerial& serialPort) : serialPort_(serialPort) {}
+MidiUart::MidiUart(HardwareSerial &serialPort) : serialPort_(serialPort) {}
 
 MidiResult MidiUart::begin()
 {
@@ -118,7 +136,7 @@ bool MidiUart::isReady() const
     return started_;
 }
 
-MidiResult MidiUart::send(const MidiMessage& message)
+MidiResult MidiUart::send(const MidiMessage &message)
 {
     if (!started_)
     {
@@ -149,7 +167,7 @@ void MidiUart::update()
     }
 }
 
-MidiUsb::MidiUsb(const char* productName, const char* manufacturerName)
+MidiUsb::MidiUsb(const char *productName, const char *manufacturerName)
     : productName_(productName), manufacturerName_(manufacturerName), usbMidi_()
 {
 }
@@ -178,7 +196,7 @@ bool MidiUsb::isReady() const
     return started_ && TinyUSBDevice.mounted();
 }
 
-MidiResult MidiUsb::send(const MidiMessage& message)
+MidiResult MidiUsb::send(const MidiMessage &message)
 {
     if (!isReady())
     {

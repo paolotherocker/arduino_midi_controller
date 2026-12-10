@@ -6,81 +6,81 @@
 
 namespace
 {
-constexpr uint32_t kFastStepMilliseconds = 40;
-constexpr uint8_t kFastStepMultiplier = 4;
-constexpr uint32_t kMediumStepMilliseconds = 80;
-constexpr uint8_t kMediumStepMultiplier = 2;
-constexpr uint8_t kMaximumDataValue = midi_limits::kMaximumDataValue;
-constexpr uint8_t kSnapGroupSize = 2;
+    constexpr uint32_t kFastStepMilliseconds = 40;
+    constexpr uint8_t kFastStepMultiplier = 4;
+    constexpr uint32_t kMediumStepMilliseconds = 80;
+    constexpr uint8_t kMediumStepMultiplier = 2;
+    constexpr uint8_t kMaximumDataValue = midi_limits::kMaximumDataValue;
+    constexpr uint8_t kSnapGroupSize = 2;
 
-static_assert(static_cast<uint8_t>(ControlAction::Snap7And8) -
-                      static_cast<uint8_t>(ControlAction::Snap1And2) ==
-                  manager_limits::kSnapGroupCount - 1,
-              "Snap group actions must be contiguous");
-static_assert(static_cast<uint8_t>(LedMode::Snap7And8) - static_cast<uint8_t>(LedMode::Snap1And2) ==
-                  manager_limits::kSnapGroupCount - 1,
-              "Snap group LED modes must be contiguous");
-static_assert(static_cast<uint8_t>(ControlAction::Stomp4) -
-                      static_cast<uint8_t>(ControlAction::Stomp1) ==
-                  manager_limits::kStompCount - 1,
-              "Stomp actions must be contiguous");
-static_assert(static_cast<uint8_t>(LedMode::Stomp4) - static_cast<uint8_t>(LedMode::Stomp1) ==
-                  manager_limits::kStompCount - 1,
-              "Stomp LED modes must be contiguous");
+    static_assert(static_cast<uint8_t>(ControlAction::Snap7And8) -
+                          static_cast<uint8_t>(ControlAction::Snap1And2) ==
+                      manager_limits::kSnapGroupCount - 1,
+                  "Snap group actions must be contiguous");
+    static_assert(static_cast<uint8_t>(LedMode::Snap7And8) - static_cast<uint8_t>(LedMode::Snap1And2) ==
+                      manager_limits::kSnapGroupCount - 1,
+                  "Snap group LED modes must be contiguous");
+    static_assert(static_cast<uint8_t>(ControlAction::Stomp4) -
+                          static_cast<uint8_t>(ControlAction::Stomp1) ==
+                      manager_limits::kStompCount - 1,
+                  "Stomp actions must be contiguous");
+    static_assert(static_cast<uint8_t>(LedMode::Stomp4) - static_cast<uint8_t>(LedMode::Stomp1) ==
+                      manager_limits::kStompCount - 1,
+                  "Stomp LED modes must be contiguous");
 
-const NeoPixelPattern kOffPattern = NeoPixelPattern::off();
+    const NeoPixelPattern kOffPattern = NeoPixelPattern::off();
 
-bool indexFromRange(uint8_t value, uint8_t first, size_t count, size_t& index)
-{
-    if (value < first || value >= first + count)
+    bool indexFromRange(uint8_t value, uint8_t first, size_t count, size_t &index)
     {
-        return false;
+        if (value < first || value >= first + count)
+        {
+            return false;
+        }
+        index = static_cast<size_t>(value - first);
+        return true;
     }
-    index = static_cast<size_t>(value - first);
-    return true;
-}
 
-bool snapGroupFromAction(ControlAction action, size_t& group)
-{
-    return indexFromRange(static_cast<uint8_t>(action), static_cast<uint8_t>(ControlAction::Snap1And2),
-                          manager_limits::kSnapGroupCount, group);
-}
-
-bool snapGroupFromLedMode(LedMode ledMode, size_t& group)
-{
-    return indexFromRange(static_cast<uint8_t>(ledMode), static_cast<uint8_t>(LedMode::Snap1And2),
-                          manager_limits::kSnapGroupCount, group);
-}
-
-bool stompFromAction(ControlAction action, size_t& index)
-{
-    return indexFromRange(static_cast<uint8_t>(action), static_cast<uint8_t>(ControlAction::Stomp1),
-                          manager_limits::kStompCount, index);
-}
-
-bool stompFromLedMode(LedMode ledMode, size_t& index)
-{
-    return indexFromRange(static_cast<uint8_t>(ledMode), static_cast<uint8_t>(LedMode::Stomp1),
-                          manager_limits::kStompCount, index);
-}
-
-uint8_t clampValue(int16_t value, uint8_t minimum, uint8_t maximum)
-{
-    if (value < minimum)
+    bool snapGroupFromAction(ControlAction action, size_t &group)
     {
-        return minimum;
+        return indexFromRange(static_cast<uint8_t>(action), static_cast<uint8_t>(ControlAction::Snap1And2),
+                              manager_limits::kSnapGroupCount, group);
     }
-    if (value > maximum)
+
+    bool snapGroupFromLedMode(LedMode ledMode, size_t &group)
     {
-        return maximum;
+        return indexFromRange(static_cast<uint8_t>(ledMode), static_cast<uint8_t>(LedMode::Snap1And2),
+                              manager_limits::kSnapGroupCount, group);
     }
-    return static_cast<uint8_t>(value);
-}
-}  // namespace
+
+    bool stompFromAction(ControlAction action, size_t &index)
+    {
+        return indexFromRange(static_cast<uint8_t>(action), static_cast<uint8_t>(ControlAction::Stomp1),
+                              manager_limits::kStompCount, index);
+    }
+
+    bool stompFromLedMode(LedMode ledMode, size_t &index)
+    {
+        return indexFromRange(static_cast<uint8_t>(ledMode), static_cast<uint8_t>(LedMode::Stomp1),
+                              manager_limits::kStompCount, index);
+    }
+
+    uint8_t clampValue(int16_t value, uint8_t minimum, uint8_t maximum)
+    {
+        if (value < minimum)
+        {
+            return minimum;
+        }
+        if (value > maximum)
+        {
+            return maximum;
+        }
+        return static_cast<uint8_t>(value);
+    }
+} // namespace
 
 // SnapManager
 
-SnapManager::SnapManager(const MidiMap& midiMap, const PatternMap& patternMap, uint8_t defaultSnap)
+SnapManager::SnapManager(const MidiMap &midiMap, const PatternMap &patternMap, uint8_t defaultSnap)
     : midiMap_(midiMap),
       patternMap_(patternMap),
       defaultSnap_(defaultSnap),
@@ -131,12 +131,12 @@ ConfigError SnapManager::executeAction(ControlAction action)
     return ConfigError::None;
 }
 
-const MidiMessage& SnapManager::snapModeMessage() const
+const MidiMessage &SnapManager::snapModeMessage() const
 {
     return midiMap_.snapMode;
 }
 
-const MidiMessage& SnapManager::message() const
+const MidiMessage &SnapManager::message() const
 {
     return midiMap_.snap[value_ - 1];
 }
@@ -146,7 +146,7 @@ uint8_t SnapManager::value() const
     return value_;
 }
 
-const NeoPixelPattern& SnapManager::pattern(LedMode ledMode) const
+const NeoPixelPattern &SnapManager::pattern(LedMode ledMode) const
 {
     size_t group = 0;
     if (!snapGroupFromLedMode(ledMode, group))
@@ -162,7 +162,7 @@ const NeoPixelPattern& SnapManager::pattern(LedMode ledMode) const
 
 // PresetManager
 
-PresetManager::PresetManager(const MidiMap& midiMap, uint8_t presetCount, uint8_t initial)
+PresetManager::PresetManager(const MidiMap &midiMap, uint8_t presetCount, uint8_t initial)
     : midiMap_(midiMap),
       presetCount_(presetCount < 1 ? 1 : presetCount),
       value_(1),
@@ -171,7 +171,7 @@ PresetManager::PresetManager(const MidiMap& midiMap, uint8_t presetCount, uint8_
     value_ = clampValue(initial, 1, presetCount_);
 }
 
-const MidiMessage& PresetManager::presetModeMessage() const
+const MidiMessage &PresetManager::presetModeMessage() const
 {
     return midiMap_.presetMode;
 }
@@ -195,7 +195,7 @@ ConfigError PresetManager::executeAction(ControlAction action)
     return ConfigError::None;
 }
 
-const MidiMessage& PresetManager::message() const
+const MidiMessage &PresetManager::message() const
 {
     return *message_;
 }
@@ -207,7 +207,7 @@ uint8_t PresetManager::value() const
 
 // LooperManager
 
-LooperManager::LooperManager(const MidiMap& midiMap, const PatternMap& patternMap)
+LooperManager::LooperManager(const MidiMap &midiMap, const PatternMap &patternMap)
     : midiMap_(midiMap),
       patternMap_(patternMap),
       state_(LooperState::Empty),
@@ -215,7 +215,7 @@ LooperManager::LooperManager(const MidiMap& midiMap, const PatternMap& patternMa
 {
 }
 
-const MidiMessage* LooperManager::messageFor(ControlAction action) const
+const MidiMessage *LooperManager::messageFor(ControlAction action) const
 {
     switch (action)
     {
@@ -234,7 +234,7 @@ const MidiMessage* LooperManager::messageFor(ControlAction action) const
 
 ConfigError LooperManager::executeAction(ControlAction action)
 {
-    const MidiMessage* message = messageFor(action);
+    const MidiMessage *message = messageFor(action);
     if (message == nullptr)
     {
         return ConfigError::InvalidAction;
@@ -273,14 +273,14 @@ ConfigError LooperManager::executeAction(ControlAction action)
     case ControlAction::LooperClear:
         state_ = LooperState::Empty;
         break;
-    default:  // LooperUndo does not change the transport state.
+    default: // LooperUndo does not change the transport state.
         break;
     }
     message_ = message;
     return ConfigError::None;
 }
 
-const MidiMessage& LooperManager::message() const
+const MidiMessage &LooperManager::message() const
 {
     return *message_;
 }
@@ -290,7 +290,7 @@ LooperState LooperManager::state() const
     return state_;
 }
 
-const NeoPixelPattern& LooperManager::pattern() const
+const NeoPixelPattern &LooperManager::pattern() const
 {
     switch (state_)
     {
@@ -310,7 +310,7 @@ const NeoPixelPattern& LooperManager::pattern() const
 
 // StompManager
 
-StompManager::StompManager(const MidiMap& midiMap, const PatternMap& patternMap)
+StompManager::StompManager(const MidiMap &midiMap, const PatternMap &patternMap)
     : midiMap_(midiMap), patternMap_(patternMap), states_{}, lastIndex_(0)
 {
 }
@@ -333,12 +333,12 @@ ConfigError StompManager::executeAction(ControlAction action)
     return ConfigError::None;
 }
 
-const MidiMessage& StompManager::message() const
+const MidiMessage &StompManager::message() const
 {
     return states_[lastIndex_] ? midiMap_.stompOn[lastIndex_] : midiMap_.stompOff[lastIndex_];
 }
 
-const NeoPixelPattern& StompManager::pattern(LedMode ledMode) const
+const NeoPixelPattern &StompManager::pattern(LedMode ledMode) const
 {
     size_t index = 0;
     if (stompFromLedMode(ledMode, index) && states_[index])
@@ -350,7 +350,7 @@ const NeoPixelPattern& StompManager::pattern(LedMode ledMode) const
 
 // ValueManager
 
-ValueManager::ValueManager(const MidiMap& midiMap, ValueParameter* parameters, size_t parameterCount)
+ValueManager::ValueManager(const MidiMap &midiMap, ValueParameter *parameters, size_t parameterCount)
     : midiMap_(midiMap),
       parameters_(parameters),
       parameterCount_(parameterCount),
@@ -370,7 +370,7 @@ ConfigError ValueManager::begin()
     }
     for (size_t index = 0; index < parameterCount_; ++index)
     {
-        const ValueParameter& parameter = parameters_[index];
+        const ValueParameter &parameter = parameters_[index];
         const bool channelValid = parameter.channel == ValueParameter::kDefaultChannel ||
                                   parameter.channel <= midi_limits::kMaximumChannel;
         const bool rangeValid = parameter.controller <= kMaximumDataValue &&
@@ -409,7 +409,7 @@ ConfigError ValueManager::executeAction(ControlAction action)
         return ConfigError::InvalidAction;
     }
 
-    ValueParameter& parameter = parameters_[index_];
+    ValueParameter &parameter = parameters_[index_];
     const uint32_t now = millis();
     uint8_t multiplier = 1;
     if (hasStepped_)
@@ -437,7 +437,7 @@ ConfigError ValueManager::executeAction(ControlAction action)
     return ConfigError::None;
 }
 
-const ValueParameter& ValueManager::current() const
+const ValueParameter &ValueManager::current() const
 {
     return parameters_[index_];
 }
@@ -448,7 +448,7 @@ MidiMessage ValueManager::message() const
     {
         return MidiMessage();
     }
-    const ValueParameter& parameter = parameters_[index_];
+    const ValueParameter &parameter = parameters_[index_];
     const uint8_t channel =
         parameter.channel == ValueParameter::kDefaultChannel ? midiMap_.channel : parameter.channel;
     return MidiMessage(MidiMessageType::ControlChange, channel, parameter.controller, parameter.value);

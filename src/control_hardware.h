@@ -205,9 +205,9 @@ protected:
  */
 struct ControlButtonActions
 {
-    ControlAction actionPressed;  ///< Reported on press.
-    ControlAction actionShort;    ///< Reported on release before the long press threshold.
-    ControlAction actionLong;     ///< Reported when the long press threshold is reached.
+    ControlAction actionPressed; ///< Reported on press.
+    ControlAction actionShort;   ///< Reported on release before the long press threshold.
+    ControlAction actionLong;    ///< Reported when the long press threshold is reached.
 };
 
 /** @brief Reports an action on press, short release or long press of a button. */

@@ -55,28 +55,28 @@ enum class MidiMessageType : uint8_t
 /** @brief Protocol limits. */
 namespace midi_limits
 {
-constexpr uint8_t kMaximumChannel = 15;
-constexpr uint8_t kMaximumDataValue = 127;
-constexpr size_t kMaximumMessageLength = 3;
-constexpr int16_t kPitchBendMinimum = -8192;
-constexpr int16_t kPitchBendMaximum = 8191;
-}  // namespace midi_limits
+    constexpr uint8_t kMaximumChannel = 15;
+    constexpr uint8_t kMaximumDataValue = 127;
+    constexpr size_t kMaximumMessageLength = 3;
+    constexpr int16_t kPitchBendMinimum = -8192;
+    constexpr int16_t kPitchBendMaximum = 8191;
+} // namespace midi_limits
 
 /** @brief Internal helpers shared by MidiMessage and the encoder. */
 namespace midi_detail
 {
-enum class MessageClass : uint8_t
-{
-    Invalid,
-    ChannelTwoData,
-    ChannelOneData,
-    Realtime,
-};
-
-constexpr MessageClass classify(MidiMessageType type)
-{
-    switch (type)
+    enum class MessageClass : uint8_t
     {
+        Invalid,
+        ChannelTwoData,
+        ChannelOneData,
+        Realtime,
+    };
+
+    constexpr MessageClass classify(MidiMessageType type)
+    {
+        switch (type)
+        {
         case MidiMessageType::NoteOff:
         case MidiMessageType::NoteOn:
         case MidiMessageType::PolyAftertouch:
@@ -95,10 +95,10 @@ constexpr MessageClass classify(MidiMessageType type)
             return MessageClass::Realtime;
         case MidiMessageType::None:
             break;
+        }
+        return MessageClass::Invalid;
     }
-    return MessageClass::Invalid;
-}
-}  // namespace midi_detail
+} // namespace midi_detail
 
 /**
  * @brief Immutable MIDI message, validated on construction.
@@ -285,7 +285,7 @@ public:
      * @param encodedLength Receives the byte count on success.
      * @return Ok, InvalidMessage or BufferTooSmall.
      */
-    MidiResult encode(uint8_t* buffer, size_t capacity, size_t& encodedLength) const;
+    MidiResult encode(uint8_t *buffer, size_t capacity, size_t &encodedLength) const;
 
 private:
     static constexpr uint8_t kPitchBendShift = 7;
@@ -320,7 +320,7 @@ public:
      * @return Ok, the message's own error status if invalid, NotReady, or
      *         TransmitBufferFull if the transport cannot accept it now (the message is dropped).
      */
-    virtual MidiResult send(const MidiMessage& message) = 0;
+    virtual MidiResult send(const MidiMessage &message) = 0;
 
     /** @brief Services the transport. Call regularly from loop(). Discards any received data. */
     virtual void update() = 0;
@@ -335,18 +335,18 @@ class MidiUart final : public MidiOutput
 {
 public:
     /** @param serialPort UART to use. Must outlive this object. */
-    explicit MidiUart(HardwareSerial& serialPort);
+    explicit MidiUart(HardwareSerial &serialPort);
 
-    MidiUart(const MidiUart&) = delete;
-    MidiUart& operator=(const MidiUart&) = delete;
+    MidiUart(const MidiUart &) = delete;
+    MidiUart &operator=(const MidiUart &) = delete;
 
     MidiResult begin() override;
     bool isReady() const override;
-    MidiResult send(const MidiMessage& message) override;
+    MidiResult send(const MidiMessage &message) override;
     void update() override;
 
 private:
-    HardwareSerial& serialPort_;
+    HardwareSerial &serialPort_;
     bool started_ = false;
 };
 
@@ -363,10 +363,10 @@ public:
      * @param manufacturerName USB manufacturer string, or nullptr for the default.
      * @note Both strings must remain valid for the life of the program.
      */
-    explicit MidiUsb(const char* productName = nullptr, const char* manufacturerName = nullptr);
+    explicit MidiUsb(const char *productName = nullptr, const char *manufacturerName = nullptr);
 
-    MidiUsb(const MidiUsb&) = delete;
-    MidiUsb& operator=(const MidiUsb&) = delete;
+    MidiUsb(const MidiUsb &) = delete;
+    MidiUsb &operator=(const MidiUsb &) = delete;
 
     /** @return Ok, or BeginFailed if the USB MIDI interface could not be registered. */
     MidiResult begin() override;
@@ -374,12 +374,12 @@ public:
     /** @return True once the host has mounted the device. */
     bool isReady() const override;
 
-    MidiResult send(const MidiMessage& message) override;
+    MidiResult send(const MidiMessage &message) override;
     void update() override;
 
 private:
-    const char* productName_;
-    const char* manufacturerName_;
+    const char *productName_;
+    const char *manufacturerName_;
     Adafruit_USBD_MIDI usbMidi_;
     bool started_ = false;
 };
