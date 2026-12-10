@@ -14,6 +14,7 @@
  * kSendModeMessage, kDefaultSnap, kPresetCount, kValueParameterCount, kPatternMap
  * and makeValueParameters().
  * kPatternMap is a constexpr PatternMap stored in flash. All its patterns must be valid.
+ * makeValueParameters() is constexpr so that config.h can check its values.
  * Pins of absent hardware are config::kNoPin.
  */
 #pragma once
@@ -73,14 +74,17 @@ namespace config
     constexpr uint32_t kDisplayHangMilliseconds = 500;  ///< Value read-out time.
     constexpr bool kSendModeMessage = false;            ///< Send the snap mode message before each snap.
     constexpr uint8_t kDefaultSnap = 5;                 ///< 1 to 8.
-    constexpr uint8_t kPresetCount = 8;
-    constexpr size_t kValueParameterCount = 1; ///< Encoder value targets. 0 when no encoder.
+    constexpr uint8_t kPresetCount = 8;                 ///< 1 to 99.
+    constexpr size_t kValueParameterCount = 1;          ///< Encoder value targets, 0 or 1. 0 when no encoder.
 
     /** @brief Colours and timings used by kPatternMap. */
     namespace pattern_style
     {
-        constexpr float kWaveSpread = 1.0f;
+        constexpr float kWaveSpread = 1.0f; ///< Gaussian sigma in pixels, above 0, or kAutomaticSpread.
         constexpr float kWavePhaseDegrees = 0.0f;
+
+        static_assert(kWaveSpread > 0.0f || kWaveSpread == NeoPixelPattern::kAutomaticSpread,
+                      "Wave spread must be above 0 or kAutomaticSpread");
 
         constexpr uint32_t kSlowPeriodMilliseconds = 4000;
         constexpr uint32_t kFastPeriodMilliseconds = 2000;
@@ -140,8 +144,9 @@ namespace config
     /**
      * @brief Set the initial encoder value targets.
      * @param parameters Array of at least kValueParameterCount entries (at least one is always allocated).
+     * @note constexpr so that config.h can validate the values at compile time.
      */
-    inline void makeValueParameters(ValueParameter *parameters)
+    constexpr void makeValueParameters(ValueParameter *parameters)
     {
         parameters[0].label = 'V';
         parameters[0].controller = 7;
