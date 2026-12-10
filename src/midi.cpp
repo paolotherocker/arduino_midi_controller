@@ -57,6 +57,16 @@ namespace
         }
         return 0;
     }
+
+    /** Encodes and maps failure to a transport status. */
+    MidiResult encodeForTransport(const MidiMessage &message, uint8_t *bytes, size_t capacity, size_t &length)
+    {
+        if (!message.isValid())
+        {
+            return MidiResult::InvalidMessage;
+        }
+        return message.encode(bytes, capacity, length) ? MidiResult::Ok : MidiResult::BufferTooSmall;
+    }
 } // namespace
 
 int16_t MidiMessage::pitchBendValue() const
@@ -67,6 +77,10 @@ int16_t MidiMessage::pitchBendValue() const
 
 size_t MidiMessage::length() const
 {
+    if (!isValid())
+    {
+        return 0;
+    }
     switch (classify(type_))
     {
     case MessageClass::ChannelTwoData:
@@ -83,6 +97,10 @@ size_t MidiMessage::length() const
 
 uint8_t MidiMessage::usbCodeIndex() const
 {
+    if (!isValid())
+    {
+        return 0;
+    }
     switch (classify(type_))
     {
     case MessageClass::ChannelTwoData:
@@ -96,16 +114,16 @@ uint8_t MidiMessage::usbCodeIndex() const
     return 0;
 }
 
-MidiResult MidiMessage::encode(uint8_t *buffer, size_t capacity, size_t &encodedLength) const
+bool MidiMessage::encode(uint8_t *buffer, size_t capacity, size_t &encodedLength) const
 {
     if (!isValid())
     {
-        return MidiResult::InvalidMessage;
+        return false;
     }
     const size_t needed = length();
     if (buffer == nullptr || capacity < needed)
     {
-        return MidiResult::BufferTooSmall;
+        return false;
     }
     const uint8_t status = statusByte(type_);
     buffer[0] = (classify(type_) == MessageClass::Realtime) ? status
@@ -119,7 +137,7 @@ MidiResult MidiMessage::encode(uint8_t *buffer, size_t capacity, size_t &encoded
         buffer[2] = secondData_;
     }
     encodedLength = needed;
-    return MidiResult::Ok;
+    return true;
 }
 
 MidiUart::MidiUart(HardwareSerial &serialPort) : serialPort_(serialPort) {}
@@ -144,10 +162,10 @@ MidiResult MidiUart::send(const MidiMessage &message)
     }
     uint8_t bytes[midi_limits::kMaximumMessageLength] = {};
     size_t length = 0;
-    const MidiResult encoded = message.encode(bytes, sizeof(bytes), length);
+    const MidiResult encoded = encodeForTransport(message, bytes, sizeof(bytes), length);
     if (encoded != MidiResult::Ok)
     {
-        return message.isValid() ? encoded : message.status();
+        return encoded;
     }
 
     // Check space first so the write cannot block.
@@ -204,10 +222,10 @@ MidiResult MidiUsb::send(const MidiMessage &message)
     }
     uint8_t bytes[midi_limits::kMaximumMessageLength] = {};
     size_t length = 0;
-    const MidiResult encoded = message.encode(bytes, sizeof(bytes), length);
+    const MidiResult encoded = encodeForTransport(message, bytes, sizeof(bytes), length);
     if (encoded != MidiResult::Ok)
     {
-        return message.isValid() ? encoded : message.status();
+        return encoded;
     }
 
     // Byte 0: cable number 0 (high nibble) and code index number (low nibble).
