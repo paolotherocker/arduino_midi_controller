@@ -31,3 +31,42 @@ static_assert(!config::kHasEncoder ||
               "A fitted encoder needs clock, data and switch pins");
 static_assert(!config::kHasEncoder || config::kValueParameterCount > 0,
               "A fitted encoder needs at least one value parameter");
+
+namespace config
+{
+    namespace midi_map_check
+    {
+        /** @brief True if every message in the array is valid. */
+        template <size_t Count>
+        constexpr bool allValid(const MidiMessage (&messages)[Count])
+        {
+            for (size_t index = 0; index < Count; ++index)
+            {
+                if (!messages[index].isValid())
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+    } // namespace midi_map_check
+} // namespace config
+
+static_assert(config::kMidiMap.channel <= midi_limits::kMaximumChannel,
+              "MIDI map default channel must be 0 to 15");
+static_assert(config::midi_map_check::allValid(config::kMidiMap.snap),
+              "MIDI map: invalid snap message");
+static_assert(config::kMidiMap.snapMode.isValid(), "MIDI map: invalid snapMode message");
+static_assert(config::kMidiMap.presetUp.isValid(), "MIDI map: invalid presetUp message");
+static_assert(config::kMidiMap.presetDown.isValid(), "MIDI map: invalid presetDown message");
+static_assert(config::kMidiMap.presetMode.isValid(), "MIDI map: invalid presetMode message");
+static_assert(config::kMidiMap.looperRecordOverdub.isValid(),
+              "MIDI map: invalid looperRecordOverdub message");
+static_assert(config::kMidiMap.looperStopPlay.isValid(),
+              "MIDI map: invalid looperStopPlay message");
+static_assert(config::kMidiMap.looperUndo.isValid(), "MIDI map: invalid looperUndo message");
+static_assert(config::kMidiMap.looperClear.isValid(), "MIDI map: invalid looperClear message");
+static_assert(config::midi_map_check::allValid(config::kMidiMap.stompOn),
+              "MIDI map: invalid stompOn message");
+static_assert(config::midi_map_check::allValid(config::kMidiMap.stompOff),
+              "MIDI map: invalid stompOff message");
