@@ -3,8 +3,8 @@
  * @brief Configuration types shared by the state managers: MIDI map, LED pattern map,
  *        value parameters and configuration error codes.
  *
- * Heap-free. All types are plain data and are validated explicitly. MidiMap is a literal
- * type and can be defined and validated at compile time.
+ * Heap-free. All types are plain data and are validated explicitly. MidiMap and PatternMap
+ * are literal types and can be defined and validated at compile time.
  */
 #pragma once
 
@@ -26,8 +26,9 @@ enum class ConfigError : uint8_t
     ValueUnconfigured = 3,
     QueueOverflow = 4,
     SnapDefault = 6,
-    InvalidAction = 8, ///< The action does not belong to the manager.
-    InvalidMessage = 9 ///< A MIDI message in the map is invalid.
+    InvalidAction = 8,  ///< The action does not belong to the manager.
+    InvalidMessage = 9, ///< A MIDI message in the map is invalid.
+    InvalidPattern = 10 ///< A pattern in the pattern map is invalid.
 };
 
 /** @brief Fixed counts for the controller layout. */
@@ -85,7 +86,12 @@ struct MidiMap
     }
 };
 
-/** @brief NeoPixel patterns for each LED state. Every pattern defaults to off. */
+/**
+ * @brief NeoPixel patterns for each LED state. Every pattern defaults to off.
+ *
+ * Literal type. Call validate() once at start-up, or in a static_assert when the map is a
+ * constexpr constant.
+ */
 struct PatternMap
 {
     NeoPixelPattern snapActive[manager_limits::kSnapCount]; ///< One per snap.
@@ -97,7 +103,46 @@ struct PatternMap
     NeoPixelPattern looperStopped;
     NeoPixelPattern stompOn[manager_limits::kStompCount]; ///< Shown while the stomp is on.
 
-    PatternMap();
+    /** @brief Set every pattern to off. */
+    constexpr PatternMap()
+        : snapActive{},
+          snapPassive(NeoPixelPattern::off()),
+          looperEmpty(NeoPixelPattern::off()),
+          looperRecording(NeoPixelPattern::off()),
+          looperPlaying(NeoPixelPattern::off()),
+          looperOverdubbing(NeoPixelPattern::off()),
+          looperStopped(NeoPixelPattern::off()),
+          stompOn{}
+    {
+        for (size_t index = 0; index < manager_limits::kSnapCount; ++index)
+        {
+            snapActive[index] = NeoPixelPattern::off();
+        }
+        for (size_t index = 0; index < manager_limits::kStompCount; ++index)
+        {
+            stompOn[index] = NeoPixelPattern::off();
+        }
+    }
+
+    /**
+     * @brief Check the map. Usable in constant expressions.
+     * @return None, or InvalidPattern if any pattern is invalid.
+     */
+    constexpr ConfigError validate() const
+    {
+        bool valid = snapPassive.isValid() && looperEmpty.isValid() && looperRecording.isValid() &&
+                     looperPlaying.isValid() && looperOverdubbing.isValid() &&
+                     looperStopped.isValid();
+        for (size_t index = 0; index < manager_limits::kSnapCount; ++index)
+        {
+            valid = valid && snapActive[index].isValid();
+        }
+        for (size_t index = 0; index < manager_limits::kStompCount; ++index)
+        {
+            valid = valid && stompOn[index].isValid();
+        }
+        return valid ? ConfigError::None : ConfigError::InvalidPattern;
+    }
 };
 
 /** @brief A value target: one MIDI control change with a range. */

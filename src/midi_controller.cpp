@@ -119,6 +119,11 @@ ConfigError MidiController::validateConfiguration()
     {
         return result;
     }
+    result = config_.patternMap.validate();
+    if (result != ConfigError::None)
+    {
+        return result;
+    }
     result = snap_.begin();
     if (result != ConfigError::None)
     {

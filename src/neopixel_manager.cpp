@@ -1,6 +1,6 @@
 /**
  * @file neopixel_manager.cpp
- * @brief NeoPixelManager and NeoPixelPattern implementation.
+ * @brief NeoPixelManager and NeoPixelPattern rendering. Pattern construction is in the header.
  */
 #include "neopixel_manager.h"
 
@@ -11,108 +11,14 @@ namespace
     constexpr float kMinimumSpread = 0.05f;
     constexpr float kMinimumAutomaticSpread = 0.6f;
     constexpr float kAutomaticSpreadDivisor = 6.0f;
-    constexpr float kDegreesPerTurn = 360.0f;
-    constexpr float kAngleStepsPerTurn = 65536.0f;
     constexpr uint8_t kFullAmount = UINT8_MAX;
     constexpr int32_t kSineOffset = 32768;
     constexpr uint8_t kSineShift = 8;
-
-    float fractionOfTurn(float degrees)
-    {
-        float fraction = fmodf(degrees, kDegreesPerTurn) / kDegreesPerTurn;
-        if (fraction < 0.0f)
-        {
-            fraction += 1.0f;
-        }
-        return fraction;
-    }
-
 } // namespace
 
 // ---------------------------------------------------------------------------
 // NeoPixelPattern
 // ---------------------------------------------------------------------------
-
-NeoPixelPattern NeoPixelPattern::solid(const CRGB &colour)
-{
-    NeoPixelPattern pattern;
-    pattern.kind_ = Kind::Solid;
-    pattern.colourOne_ = colour;
-    return pattern;
-}
-
-NeoPixelPattern NeoPixelPattern::off()
-{
-    NeoPixelPattern pattern;
-    pattern.kind_ = Kind::Off;
-    return pattern;
-}
-
-NeoPixelPattern NeoPixelPattern::pulse(const CRGB &troughColour, const CRGB &peakColour,
-                                       uint32_t periodMilliseconds, float phaseDegrees)
-{
-    NeoPixelPattern pattern;
-    if (periodMilliseconds == 0)
-    {
-        return pattern;
-    }
-    pattern.kind_ = Kind::Pulse;
-    pattern.colourOne_ = troughColour;
-    pattern.colourTwo_ = peakColour;
-    pattern.periodMilliseconds_ = periodMilliseconds;
-    pattern.phaseAngle_ = static_cast<uint16_t>(
-        static_cast<uint32_t>(fractionOfTurn(phaseDegrees) * kAngleStepsPerTurn));
-    return pattern;
-}
-
-NeoPixelPattern NeoPixelPattern::flash(const CRGB &onColour, const CRGB &offColour,
-                                       uint32_t periodMilliseconds, float duty,
-                                       uint32_t repeats, float phaseDegrees)
-{
-    NeoPixelPattern pattern;
-    if (periodMilliseconds == 0 || duty < 0.0f || duty > 1.0f)
-    {
-        return pattern;
-    }
-    pattern.kind_ = Kind::Flash;
-    pattern.colourOne_ = onColour;
-    pattern.colourTwo_ = offColour;
-    pattern.periodMilliseconds_ = periodMilliseconds;
-    pattern.duty_ = duty;
-    pattern.repeats_ = repeats;
-    pattern.phaseMilliseconds_ = static_cast<uint32_t>(
-        fractionOfTurn(phaseDegrees) * static_cast<float>(periodMilliseconds));
-    return pattern;
-}
-
-NeoPixelPattern NeoPixelPattern::wave(const CRGB &tailColour, const CRGB &peakColour,
-                                      uint32_t periodMilliseconds, float phaseDegrees,
-                                      float spread)
-{
-    NeoPixelPattern pattern;
-    if (periodMilliseconds == 0)
-    {
-        return pattern;
-    }
-    pattern.kind_ = Kind::Wave;
-    pattern.colourOne_ = tailColour;
-    pattern.colourTwo_ = peakColour;
-    pattern.periodMilliseconds_ = periodMilliseconds;
-    pattern.spread_ = spread;
-    pattern.phaseMilliseconds_ = static_cast<uint32_t>(
-        fractionOfTurn(phaseDegrees) * static_cast<float>(periodMilliseconds));
-    return pattern;
-}
-
-bool NeoPixelPattern::isValid() const
-{
-    return kind_ != Kind::Invalid;
-}
-
-bool NeoPixelPattern::isAnimated() const
-{
-    return kind_ == Kind::Pulse || kind_ == Kind::Flash || kind_ == Kind::Wave;
-}
 
 CRGB NeoPixelPattern::colourAt(size_t pixelIndex, size_t pixelCount,
                                uint32_t elapsedMilliseconds) const

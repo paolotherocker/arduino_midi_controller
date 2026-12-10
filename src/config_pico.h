@@ -11,8 +11,9 @@
  * kDisplayBrightness, kDisplayHangMilliseconds, kNeoPixelDataPin, kControlButtonCount,
  * kControlButtonPins, kControlButtonActions, kEncoderClockPin, kEncoderDataPin,
  * kEncoderSwitchPin, kStripLength, kStripCount, kLedModes, kUpdateIntervalMilliseconds,
- * kSendModeMessage, kDefaultSnap, kPresetCount, kValueParameterCount, makePatternMap()
+ * kSendModeMessage, kDefaultSnap, kPresetCount, kValueParameterCount, kPatternMap
  * and makeValueParameters().
+ * kPatternMap is a constexpr PatternMap checked by static_assert and stored in flash.
  * Pins of absent hardware are config::kNoPin.
  */
 #pragma once
@@ -75,55 +76,68 @@ namespace config
     constexpr uint8_t kPresetCount = 8;
     constexpr size_t kValueParameterCount = 1; ///< Encoder value targets. 0 when no encoder.
 
-    /** @brief Build the LED pattern map. */
-    inline PatternMap makePatternMap()
+    /** @brief Colours and timings used by kPatternMap. */
+    namespace pattern_style
     {
         constexpr float kWaveSpread = 1.0f;
-        constexpr float kWavePhase = 0.0f;
-        auto wave = [&](const CRGB &tail, const CRGB &peak, uint32_t periodMilliseconds)
+        constexpr float kWavePhaseDegrees = 0.0f;
+
+        constexpr uint32_t kSlowPeriodMilliseconds = 4000;
+        constexpr uint32_t kFastPeriodMilliseconds = 2000;
+
+        constexpr CRGB kRedPeak = CRGB(60, 0, 0);
+        constexpr CRGB kRedTail = CRGB(6, 0, 0);
+        constexpr CRGB kGreenPeak = CRGB(0, 60, 0);
+        constexpr CRGB kBluePeak = CRGB(0, 0, 60);
+        constexpr CRGB kBlueTail = CRGB(0, 0, 6);
+        constexpr CRGB kPurplePeak = CRGB(20, 0, 40);
+        constexpr CRGB kPurpleTail = CRGB(2, 0, 4);
+        constexpr CRGB kPinkPeak = CRGB(50, 0, 10);
+        constexpr CRGB kPinkTail = CRGB(5, 0, 1);
+        constexpr CRGB kYellowPeak = CRGB(30, 30, 0);
+        constexpr CRGB kYellowTail = CRGB(3, 3, 0);
+        constexpr CRGB kStoppedGreen = CRGB(0, 40, 0);
+
+        /** @brief Comet pattern with the shared spread and phase. */
+        constexpr NeoPixelPattern wave(const CRGB &tailColour, const CRGB &peakColour,
+                                       uint32_t periodMilliseconds)
         {
-            return NeoPixelPattern::wave(tail, peak, periodMilliseconds, kWavePhase, kWaveSpread);
-        };
+            return NeoPixelPattern::wave(tailColour, peakColour, periodMilliseconds,
+                                         kWavePhaseDegrees, kWaveSpread);
+        }
+    } // namespace pattern_style
 
-        constexpr uint32_t tSlow = 4000;
-        constexpr uint32_t tFast = 2000;
-
-        constexpr auto redPeak = CRGB(60, 0, 0);
-        constexpr auto redTail = CRGB(6, 0, 0);
-        constexpr auto greenPeak = CRGB(0, 60, 0);
-        constexpr auto greenTail = CRGB(0, 6, 0);
-        constexpr auto bluePeak = CRGB(0, 0, 60);
-        constexpr auto blueTail = CRGB(0, 0, 6);
-        constexpr auto purplePeak = CRGB(20, 0, 40);
-        constexpr auto purpleTail = CRGB(2, 0, 4);
-        constexpr auto pinkPeak = CRGB(50, 0, 10);
-        constexpr auto pinkTail = CRGB(5, 0, 1);
-
+    /** @brief LED pattern map, evaluated at compile time. */
+    inline constexpr PatternMap kPatternMap = []() constexpr
+    {
+        using namespace pattern_style;
         PatternMap map;
 
         // Snaps 1 to 4: blue, purple, red, pink. Snaps 5 to 8 repeat the colours.
-        map.snapActive[0] = wave(blueTail, bluePeak, tSlow);
-        map.snapActive[1] = wave(purpleTail, purplePeak, tFast);
-        map.snapActive[2] = wave(redTail, redPeak, tSlow);
-        map.snapActive[3] = wave(pinkTail, pinkPeak, tFast);
-        map.snapActive[4] = wave(blueTail, bluePeak, tSlow);
-        map.snapActive[5] = wave(purpleTail, purplePeak, tFast);
-        map.snapActive[6] = wave(redTail, redPeak, tSlow);
-        map.snapActive[7] = wave(pinkTail, pinkPeak, tFast);
+        map.snapActive[0] = wave(kBlueTail, kBluePeak, kSlowPeriodMilliseconds);
+        map.snapActive[1] = wave(kPurpleTail, kPurplePeak, kFastPeriodMilliseconds);
+        map.snapActive[2] = wave(kRedTail, kRedPeak, kSlowPeriodMilliseconds);
+        map.snapActive[3] = wave(kPinkTail, kPinkPeak, kFastPeriodMilliseconds);
+        map.snapActive[4] = wave(kBlueTail, kBluePeak, kSlowPeriodMilliseconds);
+        map.snapActive[5] = wave(kPurpleTail, kPurplePeak, kFastPeriodMilliseconds);
+        map.snapActive[6] = wave(kRedTail, kRedPeak, kSlowPeriodMilliseconds);
+        map.snapActive[7] = wave(kPinkTail, kPinkPeak, kFastPeriodMilliseconds);
         map.snapPassive = NeoPixelPattern::off();
 
         map.looperEmpty = NeoPixelPattern::off();
-        map.looperRecording = wave(redTail, redPeak, tFast);
-        map.looperPlaying = wave(CRGB(3, 3, 0), CRGB(30, 30, 0), tFast);
-        map.looperOverdubbing = wave(redTail, redPeak, tFast);
-        map.looperStopped = NeoPixelPattern::solid(CRGB(0, 40, 0));
+        map.looperRecording = wave(kRedTail, kRedPeak, kFastPeriodMilliseconds);
+        map.looperPlaying = wave(kYellowTail, kYellowPeak, kFastPeriodMilliseconds);
+        map.looperOverdubbing = wave(kRedTail, kRedPeak, kFastPeriodMilliseconds);
+        map.looperStopped = NeoPixelPattern::solid(kStoppedGreen);
 
-        map.stompOn[0] = NeoPixelPattern::solid(greenPeak);
-        map.stompOn[1] = NeoPixelPattern::solid(greenPeak);
-        map.stompOn[2] = NeoPixelPattern::solid(greenPeak);
-        map.stompOn[3] = NeoPixelPattern::solid(greenPeak);
+        map.stompOn[0] = NeoPixelPattern::solid(kGreenPeak);
+        map.stompOn[1] = NeoPixelPattern::solid(kGreenPeak);
+        map.stompOn[2] = NeoPixelPattern::solid(kGreenPeak);
+        map.stompOn[3] = NeoPixelPattern::solid(kGreenPeak);
         return map;
-    }
+    }();
+
+    static_assert(kPatternMap.validate() == ConfigError::None, "config::kPatternMap is invalid");
 
     /**
      * @brief Set the initial encoder value targets.

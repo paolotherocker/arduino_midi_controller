@@ -64,8 +64,9 @@ public:
     /**
      * @brief Validate the configuration and blank the LED subsets.
      * @return None, or the error shown on the display. InvalidMessage means an invalid entry
-     *         in the MIDI map; InvalidAction means a null controls array or entry; LedMapSize
-     *         means more LED modes than subsets.
+     *         in the MIDI map; InvalidPattern means an invalid entry in the pattern map;
+     *         InvalidAction means a null controls array or entry; LedMapSize means more LED
+     *         modes than subsets.
      */
     ConfigError begin();
 

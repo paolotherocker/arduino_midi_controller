@@ -34,7 +34,8 @@ enum class ApplicationResult : uint8_t
  * Non-blocking and heap-free. Call begin() once from setup(), then update() every loop()
  * iteration. On failure an error code is latched on the display (see kErrorCodeBase) and
  * update() does nothing. Not interrupt-safe. A board without a display or encoder simply
- * does not register them. The MIDI map is the compile-time constant config::kMidiMap.
+ * does not register them. The MIDI map and the LED pattern map are the compile-time
+ * constants config::kMidiMap and config::kPatternMap, stored in flash.
  *
  * @note Construct with static storage duration, after core start-up (for example a function
  *       local static in setup()). Not copyable.
@@ -81,7 +82,6 @@ private:
     StatusDisplay display_;
     NeoPixelStrip<config::kNeoPixelDataPin, config::kStripLength * config::kStripCount> strip_;
     MidiUsb midi_;
-    PatternMap patternMap_;
     ValueParameter valueParameters_[kValueParameterCapacity];
     ControlButton controlButtons_[config::kControlButtonCount];
     ControlButton encoderSwitch_; ///< Constructed on every board, only used if kHasEncoder.

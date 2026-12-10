@@ -24,8 +24,9 @@ enum class NeoPixelResult : uint8_t
 /**
  * @brief Immutable colour pattern, created with the static factories.
  *
- * Value type with no heap use. A pattern built from invalid arguments
- * reports isValid() == false and is rejected by NeoPixelManager::setPattern().
+ * Literal value type with no heap use. Construction, factories, isValid() and isAnimated()
+ * are constexpr, so patterns can be built and checked at compile time. A pattern built from
+ * invalid arguments reports isValid() == false and is rejected by NeoPixelManager::setPattern().
  */
 class NeoPixelPattern
 {
@@ -36,23 +37,48 @@ public:
     static constexpr float kAutomaticSpread = -1.0f;
 
     /** @brief Invalid pattern. Use a factory instead. */
-    NeoPixelPattern() = default;
+    constexpr NeoPixelPattern() = default;
 
     /** @brief Static colour. */
-    static NeoPixelPattern solid(const CRGB &colour);
+    static constexpr NeoPixelPattern solid(const CRGB &colour)
+    {
+        NeoPixelPattern pattern;
+        pattern.kind_ = Kind::Solid;
+        pattern.colourOne_ = colour;
+        return pattern;
+    }
 
     /** @brief Blank (black). */
-    static NeoPixelPattern off();
+    static constexpr NeoPixelPattern off()
+    {
+        NeoPixelPattern pattern;
+        pattern.kind_ = Kind::Off;
+        return pattern;
+    }
 
     /**
      * @brief Sine "breathing" between two colours.
      * @param troughColour Colour at the trough.
      * @param peakColour Colour at the peak.
      * @param periodMilliseconds Cycle length in ms, must be > 0.
-     * @param phaseDegrees Phase offset in degrees.
+     * @param phaseDegrees Phase offset in degrees, finite and within +/-360000.
      */
-    static NeoPixelPattern pulse(const CRGB &troughColour, const CRGB &peakColour,
-                                 uint32_t periodMilliseconds, float phaseDegrees = 0.0f);
+    static constexpr NeoPixelPattern pulse(const CRGB &troughColour, const CRGB &peakColour,
+                                           uint32_t periodMilliseconds, float phaseDegrees = 0.0f)
+    {
+        NeoPixelPattern pattern;
+        if (periodMilliseconds == 0 || !isPhaseUsable(phaseDegrees))
+        {
+            return pattern;
+        }
+        pattern.kind_ = Kind::Pulse;
+        pattern.colourOne_ = troughColour;
+        pattern.colourTwo_ = peakColour;
+        pattern.periodMilliseconds_ = periodMilliseconds;
+        pattern.phaseAngle_ = static_cast<uint16_t>(
+            static_cast<uint32_t>(fractionOfTurn(phaseDegrees) * kAngleStepsPerTurn));
+        return pattern;
+    }
 
     /**
      * @brief Square-wave flash.
@@ -61,29 +87,63 @@ public:
      * @param periodMilliseconds Cycle length in ms, must be > 0.
      * @param duty Fraction of the period spent on, in [0, 1].
      * @param repeats Number of cycles, or kRepeatForever. Ends on offColour.
-     * @param phaseDegrees Phase offset in degrees.
+     * @param phaseDegrees Phase offset in degrees, finite and within +/-360000.
      */
-    static NeoPixelPattern flash(const CRGB &onColour, const CRGB &offColour = CRGB(CRGB::Black),
-                                 uint32_t periodMilliseconds = 200, float duty = 0.5f,
-                                 uint32_t repeats = kRepeatForever, float phaseDegrees = 0.0f);
+    static constexpr NeoPixelPattern flash(const CRGB &onColour, const CRGB &offColour = CRGB(0, 0, 0),
+                                           uint32_t periodMilliseconds = 200, float duty = 0.5f,
+                                           uint32_t repeats = kRepeatForever, float phaseDegrees = 0.0f)
+    {
+        NeoPixelPattern pattern;
+        if (periodMilliseconds == 0 || !(duty >= 0.0f && duty <= 1.0f) || !isPhaseUsable(phaseDegrees))
+        {
+            return pattern;
+        }
+        pattern.kind_ = Kind::Flash;
+        pattern.colourOne_ = onColour;
+        pattern.colourTwo_ = offColour;
+        pattern.periodMilliseconds_ = periodMilliseconds;
+        pattern.duty_ = duty;
+        pattern.repeats_ = repeats;
+        pattern.phaseMilliseconds_ = static_cast<uint32_t>(
+            fractionOfTurn(phaseDegrees) * static_cast<float>(periodMilliseconds));
+        return pattern;
+    }
 
     /**
      * @brief Gaussian "comet" travelling around the subset.
      * @param tailColour Colour away from the peak.
      * @param peakColour Colour at the peak pixel.
      * @param periodMilliseconds Time for one full pass in ms, must be > 0.
-     * @param phaseDegrees Phase offset in degrees.
+     * @param phaseDegrees Phase offset in degrees, finite and within +/-360000.
      * @param spread Gaussian sigma in pixels, or kAutomaticSpread (about a sixth of the subset).
      */
-    static NeoPixelPattern wave(const CRGB &tailColour, const CRGB &peakColour,
-                                uint32_t periodMilliseconds, float phaseDegrees = 0.0f,
-                                float spread = kAutomaticSpread);
+    static constexpr NeoPixelPattern wave(const CRGB &tailColour, const CRGB &peakColour,
+                                          uint32_t periodMilliseconds, float phaseDegrees = 0.0f,
+                                          float spread = kAutomaticSpread)
+    {
+        NeoPixelPattern pattern;
+        if (periodMilliseconds == 0 || !isPhaseUsable(phaseDegrees))
+        {
+            return pattern;
+        }
+        pattern.kind_ = Kind::Wave;
+        pattern.colourOne_ = tailColour;
+        pattern.colourTwo_ = peakColour;
+        pattern.periodMilliseconds_ = periodMilliseconds;
+        pattern.spread_ = spread;
+        pattern.phaseMilliseconds_ = static_cast<uint32_t>(
+            fractionOfTurn(phaseDegrees) * static_cast<float>(periodMilliseconds));
+        return pattern;
+    }
 
     /** @return true if the pattern can be rendered. */
-    bool isValid() const;
+    constexpr bool isValid() const { return kind_ != Kind::Invalid; }
 
     /** @return true if the pattern changes over time. */
-    bool isAnimated() const;
+    constexpr bool isAnimated() const
+    {
+        return kind_ == Kind::Pulse || kind_ == Kind::Flash || kind_ == Kind::Wave;
+    }
 
     /**
      * @brief Colour of one pixel.
@@ -104,13 +164,32 @@ private:
         Wave
     };
 
+    static constexpr float kDegreesPerTurn = 360.0f;
+    static constexpr float kAngleStepsPerTurn = 65536.0f;
+    static constexpr float kMaximumPhaseTurns = 1000.0f;
+
+    /** @brief Rejects NaN, infinity and phases too large to reduce exactly. */
+    static constexpr bool isPhaseUsable(float degrees)
+    {
+        const float turns = degrees / kDegreesPerTurn;
+        return turns > -kMaximumPhaseTurns && turns < kMaximumPhaseTurns;
+    }
+
+    /** @return Fraction of a turn in [0, 1). */
+    static constexpr float fractionOfTurn(float degrees)
+    {
+        float turns = degrees / kDegreesPerTurn;
+        turns -= static_cast<float>(static_cast<int32_t>(turns));
+        return turns < 0.0f ? turns + 1.0f : turns;
+    }
+
     CRGB pulseColour(uint32_t elapsedMilliseconds) const;
     CRGB flashColour(uint32_t elapsedMilliseconds) const;
     CRGB waveColour(size_t pixelIndex, size_t pixelCount, uint32_t elapsedMilliseconds) const;
 
     Kind kind_ = Kind::Invalid;
-    CRGB colourOne_;
-    CRGB colourTwo_;
+    CRGB colourOne_ = CRGB(0, 0, 0);
+    CRGB colourTwo_ = CRGB(0, 0, 0);
     uint32_t periodMilliseconds_ = 0;
     uint32_t phaseMilliseconds_ = 0;
     uint16_t phaseAngle_ = 0;
