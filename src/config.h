@@ -34,27 +34,27 @@ static_assert(!config::kHasEncoder || config::kValueParameterCount > 0,
 
 namespace config
 {
-    namespace midi_map_check
+    namespace map_check
     {
-        /** @brief True if every message in the array is valid. */
-        template <size_t Count>
-        constexpr bool allValid(const MidiMessage (&messages)[Count])
+        /** @brief True if every element of the array reports isValid(). */
+        template <typename Element, size_t Count>
+        constexpr bool allValid(const Element (&elements)[Count])
         {
             for (size_t index = 0; index < Count; ++index)
             {
-                if (!messages[index].isValid())
+                if (!elements[index].isValid())
                 {
                     return false;
                 }
             }
             return true;
         }
-    } // namespace midi_map_check
+    } // namespace map_check
 } // namespace config
 
 static_assert(config::kMidiMap.channel <= midi_limits::kMaximumChannel,
               "MIDI map default channel must be 0 to 15");
-static_assert(config::midi_map_check::allValid(config::kMidiMap.snap),
+static_assert(config::map_check::allValid(config::kMidiMap.snap),
               "MIDI map: invalid snap message");
 static_assert(config::kMidiMap.snapMode.isValid(), "MIDI map: invalid snapMode message");
 static_assert(config::kMidiMap.presetUp.isValid(), "MIDI map: invalid presetUp message");
@@ -66,7 +66,24 @@ static_assert(config::kMidiMap.looperStopPlay.isValid(),
               "MIDI map: invalid looperStopPlay message");
 static_assert(config::kMidiMap.looperUndo.isValid(), "MIDI map: invalid looperUndo message");
 static_assert(config::kMidiMap.looperClear.isValid(), "MIDI map: invalid looperClear message");
-static_assert(config::midi_map_check::allValid(config::kMidiMap.stompOn),
+static_assert(config::map_check::allValid(config::kMidiMap.stompOn),
               "MIDI map: invalid stompOn message");
-static_assert(config::midi_map_check::allValid(config::kMidiMap.stompOff),
+static_assert(config::map_check::allValid(config::kMidiMap.stompOff),
               "MIDI map: invalid stompOff message");
+
+static_assert(config::map_check::allValid(config::kPatternMap.snapActive),
+              "Pattern map: invalid snapActive pattern");
+static_assert(config::kPatternMap.snapPassive.isValid(),
+              "Pattern map: invalid snapPassive pattern");
+static_assert(config::kPatternMap.looperEmpty.isValid(),
+              "Pattern map: invalid looperEmpty pattern");
+static_assert(config::kPatternMap.looperRecording.isValid(),
+              "Pattern map: invalid looperRecording pattern");
+static_assert(config::kPatternMap.looperPlaying.isValid(),
+              "Pattern map: invalid looperPlaying pattern");
+static_assert(config::kPatternMap.looperOverdubbing.isValid(),
+              "Pattern map: invalid looperOverdubbing pattern");
+static_assert(config::kPatternMap.looperStopped.isValid(),
+              "Pattern map: invalid looperStopped pattern");
+static_assert(config::map_check::allValid(config::kPatternMap.stompOn),
+              "Pattern map: invalid stompOn pattern");
