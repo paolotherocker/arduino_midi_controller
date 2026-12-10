@@ -78,8 +78,8 @@ public:
     /** @brief Latched error, or None while running. */
     ConfigError error() const;
 
-    /** @brief Result of the latest transport send attempt. */
-    MidiResult lastSendResult() const;
+    /** @brief True if the latest transport send attempt failed. */
+    bool lastSendFailed() const;
 
     /** @brief True if the latest display refresh failed. */
     bool lastDisplayFailed() const;
@@ -117,6 +117,6 @@ private:
     uint32_t outputReadyMilliseconds_;
 
     ConfigError error_;
-    MidiResult lastSendResult_;
+    bool lastSendFailed_;
     bool lastDisplayFailed_;
 };

@@ -57,16 +57,6 @@ namespace
         }
         return 0;
     }
-
-    /** Encodes and maps failure to a transport status. */
-    MidiResult encodeForTransport(const MidiMessage &message, uint8_t *bytes, size_t capacity, size_t &length)
-    {
-        if (!message.isValid())
-        {
-            return MidiResult::InvalidMessage;
-        }
-        return message.encode(bytes, capacity, length) ? MidiResult::Ok : MidiResult::BufferTooSmall;
-    }
 } // namespace
 
 int16_t MidiMessage::pitchBendValue() const
@@ -114,17 +104,9 @@ uint8_t MidiMessage::usbCodeIndex() const
     return 0;
 }
 
-bool MidiMessage::encode(uint8_t *buffer, size_t capacity, size_t &encodedLength) const
+size_t MidiMessage::encode(uint8_t (&buffer)[midi_limits::kMaximumMessageLength]) const
 {
-    if (!isValid())
-    {
-        return false;
-    }
     const size_t needed = length();
-    if (buffer == nullptr || capacity < needed)
-    {
-        return false;
-    }
     const uint8_t status = statusByte(type_);
     buffer[0] = (classify(type_) == MessageClass::Realtime) ? status
                                                             : static_cast<uint8_t>(status | (channel_ & kChannelMask));
@@ -136,17 +118,16 @@ bool MidiMessage::encode(uint8_t *buffer, size_t capacity, size_t &encodedLength
     {
         buffer[2] = secondData_;
     }
-    encodedLength = needed;
-    return true;
+    return needed;
 }
 
 MidiUart::MidiUart(HardwareSerial &serialPort) : serialPort_(serialPort) {}
 
-MidiResult MidiUart::begin()
+bool MidiUart::begin()
 {
     serialPort_.begin(kUartBaudRate);
     started_ = true;
-    return MidiResult::Ok;
+    return false;
 }
 
 bool MidiUart::isReady() const
@@ -154,27 +135,18 @@ bool MidiUart::isReady() const
     return started_;
 }
 
-MidiResult MidiUart::send(const MidiMessage &message)
+bool MidiUart::send(const MidiMessage &message)
 {
-    if (!started_)
-    {
-        return MidiResult::NotReady;
-    }
     uint8_t bytes[midi_limits::kMaximumMessageLength] = {};
-    size_t length = 0;
-    const MidiResult encoded = encodeForTransport(message, bytes, sizeof(bytes), length);
-    if (encoded != MidiResult::Ok)
-    {
-        return encoded;
-    }
+    const size_t length = message.encode(bytes);
 
     // Check space first so the write cannot block.
     const int available = serialPort_.availableForWrite();
     if (available < 0 || static_cast<size_t>(available) < length)
     {
-        return MidiResult::TransmitBufferFull;
+        return true;
     }
-    return (serialPort_.write(bytes, length) == length) ? MidiResult::Ok : MidiResult::TransmitBufferFull;
+    return serialPort_.write(bytes, length) != length;
 }
 
 void MidiUart::update()
@@ -190,7 +162,7 @@ MidiUsb::MidiUsb(const char *productName, const char *manufacturerName)
 {
 }
 
-MidiResult MidiUsb::begin()
+bool MidiUsb::begin()
 {
     // Descriptor strings must be set before the host enumerates the device.
     if (productName_ != nullptr)
@@ -203,10 +175,10 @@ MidiResult MidiUsb::begin()
     }
     if (!usbMidi_.begin())
     {
-        return MidiResult::BeginFailed;
+        return true;
     }
     started_ = true;
-    return MidiResult::Ok;
+    return false;
 }
 
 bool MidiUsb::isReady() const
@@ -214,23 +186,14 @@ bool MidiUsb::isReady() const
     return started_ && TinyUSBDevice.mounted();
 }
 
-MidiResult MidiUsb::send(const MidiMessage &message)
+bool MidiUsb::send(const MidiMessage &message)
 {
-    if (!isReady())
-    {
-        return MidiResult::NotReady;
-    }
     uint8_t bytes[midi_limits::kMaximumMessageLength] = {};
-    size_t length = 0;
-    const MidiResult encoded = encodeForTransport(message, bytes, sizeof(bytes), length);
-    if (encoded != MidiResult::Ok)
-    {
-        return encoded;
-    }
+    message.encode(bytes);
 
     // Byte 0: cable number 0 (high nibble) and code index number (low nibble).
     const uint8_t packet[kUsbPacketLength] = {message.usbCodeIndex(), bytes[0], bytes[1], bytes[2]};
-    return usbMidi_.writePacket(packet) ? MidiResult::Ok : MidiResult::TransmitBufferFull;
+    return !usbMidi_.writePacket(packet);
 }
 
 void MidiUsb::update()

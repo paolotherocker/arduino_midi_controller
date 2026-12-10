@@ -20,19 +20,6 @@
 #include <Arduino.h>
 #include <Adafruit_TinyUSB.h>
 
-/** @brief Status of transport operations. */
-enum class MidiResult : uint8_t
-{
-    Ok,
-    InvalidChannel,
-    InvalidDataValue,
-    InvalidMessage,
-    BufferTooSmall,
-    NotReady,
-    BeginFailed,
-    TransmitBufferFull,
-};
-
 /** @brief Supported message types. None marks an invalid message. */
 enum class MidiMessageType : uint8_t
 {
@@ -104,9 +91,10 @@ namespace midi_detail
  * @brief Immutable MIDI message.
  *
  * Construction never fails. Call isValid() before using a message: length(),
- * usbCodeIndex() and encode() treat an invalid message as empty, and send()
- * rejects it. The static factory functions are the preferred way to build
- * messages. Construction, factories and accessors are constexpr.
+ * usbCodeIndex() and encode() treat an invalid message as empty. Transports do not
+ * check messages, so only valid messages may be sent. The static factory functions
+ * are the preferred way to build messages. Construction, factories and accessors
+ * are constexpr.
  */
 class MidiMessage
 {
@@ -276,12 +264,10 @@ public:
 
     /**
      * @brief Writes the raw MIDI bytes without running status.
-     * @param buffer Destination.
-     * @param capacity Size of @p buffer in bytes (midi_limits::kMaximumMessageLength always suffices).
-     * @param encodedLength Receives the byte count on success.
-     * @return True on success. False if the message is invalid or the buffer is null or too small.
+     * @param buffer Destination, midi_limits::kMaximumMessageLength bytes.
+     * @return Number of bytes written: 0 if the message is invalid, otherwise 1 to 3.
      */
-    bool encode(uint8_t *buffer, size_t capacity, size_t &encodedLength) const;
+    size_t encode(uint8_t (&buffer)[midi_limits::kMaximumMessageLength]) const;
 
 private:
     static constexpr uint8_t kPitchBendShift = 7;
@@ -300,19 +286,22 @@ class MidiOutput
 public:
     virtual ~MidiOutput() = default;
 
-    /** @brief Starts the transport. Call once from setup(). */
-    virtual MidiResult begin() = 0;
+    /**
+     * @brief Starts the transport. Call once from setup().
+     * @return false on success, true on failure.
+     */
+    virtual bool begin() = 0;
 
     /** @brief Returns true when messages can be sent now. */
     virtual bool isReady() const = 0;
 
     /**
      * @brief Sends one message without blocking.
-     * @param message Message to send.
-     * @return Ok, InvalidMessage if the message is invalid, NotReady, or
-     *         TransmitBufferFull if the transport cannot accept it now (the message is dropped).
+     * @param message Valid message to send. Call only while isReady() is true.
+     * @return false on success, true if the transport cannot accept the message now
+     *         (the message is dropped).
      */
-    virtual MidiResult send(const MidiMessage &message) = 0;
+    virtual bool send(const MidiMessage &message) = 0;
 
     /** @brief Services the transport. Call regularly from loop(). Discards any received data. */
     virtual void update() = 0;
@@ -332,9 +321,10 @@ public:
     MidiUart(const MidiUart &) = delete;
     MidiUart &operator=(const MidiUart &) = delete;
 
-    MidiResult begin() override;
+    /** @return Always false. */
+    bool begin() override;
     bool isReady() const override;
-    MidiResult send(const MidiMessage &message) override;
+    bool send(const MidiMessage &message) override;
     void update() override;
 
 private:
@@ -360,13 +350,13 @@ public:
     MidiUsb(const MidiUsb &) = delete;
     MidiUsb &operator=(const MidiUsb &) = delete;
 
-    /** @return Ok, or BeginFailed if the USB MIDI interface could not be registered. */
-    MidiResult begin() override;
+    /** @return false on success, true if the USB MIDI interface could not be registered. */
+    bool begin() override;
 
     /** @return True once the host has mounted the device. */
     bool isReady() const override;
 
-    MidiResult send(const MidiMessage &message) override;
+    bool send(const MidiMessage &message) override;
     void update() override;
 
 private:

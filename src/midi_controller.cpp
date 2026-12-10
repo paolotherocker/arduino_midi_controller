@@ -76,7 +76,7 @@ MidiController::MidiController(const MidiControllerConfig &config)
       snapSyncPending_(false),
       outputReadyMilliseconds_(0),
       error_(ConfigError::None),
-      lastSendResult_(MidiResult::Ok),
+      lastSendFailed_(false),
       lastDisplayFailed_(false)
 {
 }
@@ -92,9 +92,9 @@ ConfigError MidiController::error() const
     return error_;
 }
 
-MidiResult MidiController::lastSendResult() const
+bool MidiController::lastSendFailed() const
 {
-    return lastSendResult_;
+    return lastSendFailed_;
 }
 
 bool MidiController::lastDisplayFailed() const
@@ -318,8 +318,8 @@ void MidiController::sendNextMessage(uint32_t nowMilliseconds)
     // Messages are discarded while the host is absent so the queue cannot overflow.
     if (config_.output.isReady())
     {
-        lastSendResult_ = config_.output.send(queue_[queueHead_]);
-        if (lastSendResult_ == MidiResult::TransmitBufferFull)
+        lastSendFailed_ = config_.output.send(queue_[queueHead_]);
+        if (lastSendFailed_)
         {
             return;
         }

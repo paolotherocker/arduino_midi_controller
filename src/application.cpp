@@ -111,7 +111,7 @@ bool Application::begin()
         return true;
     }
     // USB MIDI is registered first so it is ready before the host enumerates the device.
-    if (midi_.begin() != MidiResult::Ok)
+    if (midi_.begin())
     {
         return true;
     }
