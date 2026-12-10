@@ -75,21 +75,15 @@ constexpr uint8_t kDefaultSnap = 5;       ///< 1 to 8.
 constexpr uint8_t kPresetCount = 8;
 constexpr size_t kValueParameterCount = 1;  ///< Encoder value targets. 0 when no encoder.
 
-namespace detail
-{
-    constexpr float kWaveSpread = 1.0f;
-    constexpr float kWavePhase = 0.0f;
-    inline NeoPixelPattern wave(const CRGB &tail, const CRGB &peak, uint32_t periodMilliseconds)
-    {
-        return NeoPixelPattern::wave(tail, peak, periodMilliseconds, kWavePhase, kWaveSpread);
-    }
-
-}  // namespace detail
-
 /** @brief Build the LED pattern map. */
 inline PatternMap makePatternMap()
 {
-    using detail::wave;
+    constexpr float kWaveSpread = 1.0f;
+    constexpr float kWavePhase = 0.0f;
+    auto wave = [&](const CRGB &tail, const CRGB &peak, uint32_t periodMilliseconds)
+    {
+        return NeoPixelPattern::wave(tail, peak, periodMilliseconds, kWavePhase, kWaveSpread);
+    };
 
     constexpr uint32_t tSlow = 4000;
     constexpr uint32_t tFast = 2000;
