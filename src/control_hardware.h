@@ -3,7 +3,8 @@
  * @brief Physical controls (button, rotary encoder) that report a ControlAction.
  *
  * Contains the low-level Button and KY040 input drivers and the Control
- * classes that map their events to actions.
+ * classes that map their events to actions. Settings are not validated at
+ * runtime: the board pins are checked by static_assert in config.h.
  */
 #pragma once
 
@@ -51,8 +52,7 @@ enum class LedMode : uint8_t
 /** @brief Result of begin() on Button, KY040 and every Control. */
 enum class ControlResult : uint8_t
 {
-    Ok,
-    InvalidArgument ///< Invalid pin, input mode or duration.
+    Ok
 };
 
 /** @brief Events reported by Button::consume(). */
@@ -78,7 +78,7 @@ public:
     /**
      * @param pin Arduino pin number.
      * @param inputMode INPUT_PULLUP (default, internal pull-up) or INPUT
-     *        (external pull-up required). Other values are rejected by begin().
+     *        (external pull-up required). Passed straight to pinMode().
      * @param debounceMilliseconds Stable time before a level change is accepted. Must be > 0.
      * @param longPressMilliseconds Hold time for a long press. Must be > 0.
      */
@@ -86,10 +86,10 @@ public:
                     uint32_t debounceMilliseconds = 30,
                     uint32_t longPressMilliseconds = 600);
 
-    /** @brief Validate settings and configure the pin. Call once from setup(). */
+    /** @brief Configure the pin. Call once from setup(). */
     ControlResult begin();
 
-    /** @brief Sample the pin and advance the state machine. Does nothing before a successful begin(). */
+    /** @brief Sample the pin and advance the state machine. Does nothing before begin(). */
     void update();
 
     /** @brief Return and clear the latest event. */
@@ -141,13 +141,13 @@ public:
      * @param dataPin DT pin.
      * @param clockPin CLK pin. Must differ from dataPin.
      * @param inputMode INPUT_PULLUP (default, internal pull-up) or INPUT
-     *        (external pull-up required). Other values are rejected by begin().
+     *        (external pull-up required). Passed straight to pinMode().
      * @param debounceMilliseconds Minimum time between accepted transitions. 0 disables.
      */
     KY040(uint8_t dataPin, uint8_t clockPin, uint8_t inputMode = INPUT_PULLUP,
           uint32_t debounceMilliseconds = 2);
 
-    /** @brief Validate settings, configure pins and capture the rest state. Call once from setup(). */
+    /** @brief Configure pins and capture the rest state. Call once from setup(). */
     ControlResult begin();
 
     /** @brief Sample both pins and accumulate rotation. */
@@ -180,7 +180,7 @@ private:
 class Control
 {
 public:
-    /** @brief Validate settings and configure pins. Call once from setup(). */
+    /** @brief Configure pins. Call once from setup(). */
     virtual ControlResult begin() = 0;
 
     /**

@@ -26,14 +26,6 @@ Button::Button(uint8_t pin, uint8_t inputMode, uint32_t debounceMilliseconds,
 
 ControlResult Button::begin()
 {
-    if (inputMode_ != INPUT_PULLUP && inputMode_ != INPUT)
-    {
-        return ControlResult::InvalidArgument;
-    }
-    if (debounceMilliseconds_ == 0 || longPressMilliseconds_ == 0)
-    {
-        return ControlResult::InvalidArgument;
-    }
     pinMode(pin_, inputMode_);
     lastLevelHigh_ = (digitalRead(pin_) == HIGH);
     lastEdgeMilliseconds_ = millis();
@@ -116,14 +108,6 @@ uint8_t KY040::readStatus() const
 
 ControlResult KY040::begin()
 {
-    if (dataPin_ == clockPin_)
-    {
-        return ControlResult::InvalidArgument;
-    }
-    if (inputMode_ != INPUT_PULLUP && inputMode_ != INPUT)
-    {
-        return ControlResult::InvalidArgument;
-    }
     pinMode(dataPin_, inputMode_);
     pinMode(clockPin_, inputMode_);
 
