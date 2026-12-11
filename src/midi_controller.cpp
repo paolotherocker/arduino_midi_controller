@@ -90,10 +90,10 @@ bool MidiController::begin()
         if (!config_.pixels.setPattern(off, static_cast<NeoPixelManager::SubsetId>(index)))
         {
             halt();
-            return true;
+            return false;
         }
     }
-    return false;
+    return true;
 }
 
 bool MidiController::error() const
@@ -141,35 +141,36 @@ bool MidiController::queueSnap()
     return enqueue(snap_.message());
 }
 
+// Returns true if the action was applied and its messages were queued.
 bool MidiController::handleAction(ControlAction action)
 {
     if (isSnapAction(action))
     {
-        return snap_.executeAction(action) || !queueSnap();
+        return snap_.executeAction(action) && queueSnap();
     }
     if (action == ControlAction::PresetUp || action == ControlAction::PresetDown)
     {
-        if (preset_.executeAction(action))
+        if (!preset_.executeAction(action))
         {
-            return true;
+            return false;
         }
         const bool presetQueued = enqueue(preset_.message());
         snap_.reset();
-        return !(presetQueued && enqueue(snap_.message()));
+        return presetQueued && enqueue(snap_.message());
     }
     if (isLooperAction(action))
     {
-        return looper_.executeAction(action) || !enqueue(looper_.message());
+        return looper_.executeAction(action) && enqueue(looper_.message());
     }
     if (isStompAction(action))
     {
-        return stomp_.executeAction(action) || !enqueue(stomp_.message());
+        return stomp_.executeAction(action) && enqueue(stomp_.message());
     }
     if (isValueAction(action))
     {
-        return value_.executeAction(action) || !enqueue(value_.message());
+        return value_.executeAction(action) && enqueue(value_.message());
     }
-    return false;
+    return true;
 }
 
 const NeoPixelPattern *MidiController::patternFor(LedMode ledMode) const
@@ -276,7 +277,7 @@ void MidiController::update()
         {
             continue;
         }
-        if (handleAction(action))
+        if (!handleAction(action))
         {
             halt();
             return;

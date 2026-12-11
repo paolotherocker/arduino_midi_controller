@@ -14,7 +14,7 @@ void setup()
     static Application application;
 
     runningApplication = &application;
-    // On failure begin() returns true and update() then does nothing.
+    // On failure begin() returns false and update() then does nothing.
     runningApplication->begin();
 }
 

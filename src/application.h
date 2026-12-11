@@ -38,7 +38,7 @@ public:
 
     /**
      * @brief Start all components. Call once.
-     * @return false on success, true on failure.
+     * @return true on success, false on failure.
      */
     bool begin();
 

@@ -67,7 +67,7 @@ public:
 
     /**
      * @brief Blank the LED subsets.
-     * @return false on success, true if a subset in the LED mode list does not exist on the
+     * @return true on success, false if a subset in the LED mode list does not exist on the
      *         strip. The controller is then halted.
      */
     bool begin();
