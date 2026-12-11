@@ -82,7 +82,7 @@ public:
 
     /**
      * @brief Configure the pin. Call once from setup().
-     * @return false on success, true on failure.
+     * @return true on success, false on failure.
      */
     bool begin();
 
@@ -146,7 +146,7 @@ public:
 
     /**
      * @brief Configure pins and capture the rest state. Call once from setup().
-     * @return false on success, true on failure.
+     * @return true on success, false on failure.
      */
     bool begin();
 
@@ -182,7 +182,7 @@ class Control
 public:
     /**
      * @brief Configure pins. Call once from setup().
-     * @return false on success, true on failure.
+     * @return true on success, false on failure.
      */
     virtual bool begin() = 0;
 

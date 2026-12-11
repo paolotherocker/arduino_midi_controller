@@ -75,55 +75,55 @@ MidiControllerConfig Application::makeControllerConfig()
 
 bool Application::startStrip()
 {
-    if (strip_.begin())
+    if (!strip_.begin())
     {
-        return true;
+        return false;
     }
     for (size_t index = 0; index < config::kStripCount; ++index)
     {
         NeoPixelManager::SubsetId subsetId = NeoPixelManager::kUnclaimed;
-        if (strip_.addSubset(subsetId, config::kStripLength) || subsetId != index)
+        if (!strip_.addSubset(subsetId, config::kStripLength) || subsetId != index)
         {
-            return true;
+            return false;
         }
     }
-    return false;
+    return true;
 }
 
 bool Application::startControls()
 {
     for (Control *control : controls_)
     {
-        if (control->begin())
+        if (!control->begin())
         {
-            return true;
+            return false;
         }
     }
-    return false;
+    return true;
 }
 
 bool Application::begin()
 {
-    if (display_.begin())
+    if (!display_.begin())
     {
-        return true;
+        return false;
     }
     // USB MIDI is registered first so it is ready before the host enumerates the device.
-    if (midi_.begin())
+    if (!midi_.begin())
     {
-        return true;
+        return false;
     }
-    if (startStrip() || startControls())
+    if (!startStrip() || !startControls())
     {
-        return true;
+        return false;
     }
-    if (controller_.begin())
+    if (!controller_.begin())
     {
-        return true;
+        return false;
     }
     started_ = true;
     lastUpdateMilliseconds_ = millis();
-    return false;
+    return true;
 }
 
 void Application::update()

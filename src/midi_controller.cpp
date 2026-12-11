@@ -87,13 +87,13 @@ bool MidiController::begin()
     const NeoPixelPattern off = NeoPixelPattern::off();
     for (size_t index = 0; index < config_.ledModeCount; ++index)
     {
-        if (config_.pixels.setPattern(off, static_cast<NeoPixelManager::SubsetId>(index)))
+        if (!config_.pixels.setPattern(off, static_cast<NeoPixelManager::SubsetId>(index)))
         {
             halt();
-            return true;
+            return false;
         }
     }
-    return false;
+    return true;
 }
 
 bool MidiController::error() const
@@ -141,35 +141,36 @@ bool MidiController::queueSnap()
     return enqueue(snap_.message());
 }
 
+// Returns true if the action was applied and its messages were queued.
 bool MidiController::handleAction(ControlAction action)
 {
     if (isSnapAction(action))
     {
-        return snap_.executeAction(action) || !queueSnap();
+        return snap_.executeAction(action) && queueSnap();
     }
     if (action == ControlAction::PresetUp || action == ControlAction::PresetDown)
     {
-        if (preset_.executeAction(action))
+        if (!preset_.executeAction(action))
         {
-            return true;
+            return false;
         }
         const bool presetQueued = enqueue(preset_.message());
         snap_.reset();
-        return !(presetQueued && enqueue(snap_.message()));
+        return presetQueued && enqueue(snap_.message());
     }
     if (isLooperAction(action))
     {
-        return looper_.executeAction(action) || !enqueue(looper_.message());
+        return looper_.executeAction(action) && enqueue(looper_.message());
     }
     if (isStompAction(action))
     {
-        return stomp_.executeAction(action) || !enqueue(stomp_.message());
+        return stomp_.executeAction(action) && enqueue(stomp_.message());
     }
     if (isValueAction(action))
     {
-        return value_.executeAction(action) || !enqueue(value_.message());
+        return value_.executeAction(action) && enqueue(value_.message());
     }
-    return false;
+    return true;
 }
 
 const NeoPixelPattern *MidiController::patternFor(LedMode ledMode) const
@@ -199,7 +200,7 @@ void MidiController::refreshLeds()
         {
             continue;
         }
-        if (!config_.pixels.setPattern(*pattern, static_cast<NeoPixelManager::SubsetId>(index)))
+        if (config_.pixels.setPattern(*pattern, static_cast<NeoPixelManager::SubsetId>(index)))
         {
             appliedPatterns_[index] = pattern;
         }
@@ -243,7 +244,7 @@ void MidiController::sendNextMessage(uint32_t nowMilliseconds)
     // Messages are discarded while the host is absent so the queue cannot overflow.
     if (config_.output.isReady())
     {
-        lastSendFailed_ = config_.output.send(queue_[queueHead_]);
+        lastSendFailed_ = !config_.output.send(queue_[queueHead_]);
         if (lastSendFailed_)
         {
             return;
@@ -276,7 +277,7 @@ void MidiController::update()
         {
             continue;
         }
-        if (handleAction(action))
+        if (!handleAction(action))
         {
             halt();
             return;
@@ -291,7 +292,7 @@ void MidiController::update()
     }
 
     refreshLeds();
-    lastDisplayFailed_ = config_.display.refresh(preset_.value(), snap_.value(), touchedValue, now);
+    lastDisplayFailed_ = !config_.display.refresh(preset_.value(), snap_.value(), touchedValue, now);
     config_.pixels.update();
     config_.pixels.write();
     sendNextMessage(now);

@@ -106,7 +106,7 @@ bool SnapManager::executeAction(ControlAction action)
     size_t group = 0;
     if (!snapGroupFromAction(action, group))
     {
-        return true;
+        return false;
     }
 
     bool secondary = secondary_[group];
@@ -117,7 +117,7 @@ bool SnapManager::executeAction(ControlAction action)
     activeGroup_ = group;
     secondary_[group] = secondary;
     value_ = static_cast<uint8_t>(group * kSnapGroupSize + 1 + (secondary ? 1 : 0));
-    return false;
+    return true;
 }
 
 const MidiMessage &SnapManager::snapModeMessage() const
@@ -179,9 +179,9 @@ bool PresetManager::executeAction(ControlAction action)
     }
     else
     {
-        return true;
+        return false;
     }
-    return false;
+    return true;
 }
 
 const MidiMessage &PresetManager::message() const
@@ -226,7 +226,7 @@ bool LooperManager::executeAction(ControlAction action)
     const MidiMessage *message = messageFor(action);
     if (message == nullptr)
     {
-        return true;
+        return false;
     }
 
     switch (action)
@@ -266,7 +266,7 @@ bool LooperManager::executeAction(ControlAction action)
         break;
     }
     message_ = message;
-    return false;
+    return true;
 }
 
 const MidiMessage &LooperManager::message() const
@@ -315,11 +315,11 @@ bool StompManager::executeAction(ControlAction action)
     size_t index = 0;
     if (!stompFromAction(action, index))
     {
-        return true;
+        return false;
     }
     states_[index] = !states_[index];
     lastIndex_ = index;
-    return false;
+    return true;
 }
 
 const MidiMessage &StompManager::message() const
@@ -354,15 +354,15 @@ bool ValueManager::executeAction(ControlAction action)
     switch (action)
     {
     case ControlAction::ValueDisplay:
-        return false;
+        return true;
     case ControlAction::ValueToggle:
         index_ = (index_ + 1) % parameterCount_;
-        return false;
+        return true;
     case ControlAction::ValueUp:
     case ControlAction::ValueDown:
         break;
     default:
-        return true;
+        return false;
     }
 
     ValueParameter &parameter = parameters_[index_];
@@ -390,7 +390,7 @@ bool ValueManager::executeAction(ControlAction action)
     }
     parameter.value = clampValue(static_cast<int16_t>(parameter.value + delta), parameter.minimumValue,
                                  parameter.maximumValue);
-    return false;
+    return true;
 }
 
 const ValueParameter &ValueManager::current() const

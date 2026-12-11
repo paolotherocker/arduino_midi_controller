@@ -114,20 +114,20 @@ bool NeoPixelManager::getPixel(size_t index, CRGB &colour) const
 {
     if (index >= pixelCount_)
     {
-        return true;
+        return false;
     }
     colour = pixels_[index];
-    return false;
+    return true;
 }
 
 bool NeoPixelManager::setPixel(size_t index, const CRGB &colour)
 {
     if (index >= pixelCount_)
     {
-        return true;
+        return false;
     }
     pixels_[index] = colour;
-    return false;
+    return true;
 }
 
 void NeoPixelManager::write()
@@ -139,20 +139,20 @@ bool NeoPixelManager::addSubset(SubsetId &subsetId, size_t length)
 {
     if (subsetCount_ >= kMaximumSubsets)
     {
-        return true;
+        return false;
     }
     const size_t available = remainingPixels();
     const size_t claimed = (length == kRemainingPixels) ? available : length;
     if (claimed > available)
     {
-        return true;
+        return false;
     }
     subsets_[subsetCount_].start = cursor_;
     subsets_[subsetCount_].length = claimed;
     cursor_ += claimed;
     subsetId = static_cast<SubsetId>(subsetCount_);
     ++subsetCount_;
-    return false;
+    return true;
 }
 
 size_t NeoPixelManager::remainingPixels() const
@@ -163,12 +163,12 @@ size_t NeoPixelManager::remainingPixels() const
 bool NeoPixelManager::subsetLength(SubsetId subsetId, size_t &length) const
 {
     SubsetRange range;
-    if (resolveRange(subsetId, range))
+    if (!resolveRange(subsetId, range))
     {
-        return true;
+        return false;
     }
     length = range.length;
-    return false;
+    return true;
 }
 
 void NeoPixelManager::clear()
@@ -187,16 +187,16 @@ void NeoPixelManager::reset()
 bool NeoPixelManager::setPattern(const NeoPixelPattern &pattern, SubsetId subsetId)
 {
     SubsetRange range;
-    if (!pattern.isValid() || resolveRange(subsetId, range))
+    if (!pattern.isValid() || !resolveRange(subsetId, range))
     {
-        return true;
+        return false;
     }
     PatternSlot &slot = slots_[slotIndex(subsetId)];
     slot.pattern = pattern;
     slot.startMilliseconds = millis();
     slot.active = true;
     render(subsetId, slot, 0);
-    return false;
+    return true;
 }
 
 void NeoPixelManager::clearPatterns()
@@ -233,14 +233,14 @@ bool NeoPixelManager::resolveRange(SubsetId subsetId, SubsetRange &range) const
     {
         range.start = cursor_;
         range.length = remainingPixels();
-        return false;
+        return true;
     }
     if (subsetId >= subsetCount_)
     {
-        return true;
+        return false;
     }
     range = subsets_[subsetId];
-    return false;
+    return true;
 }
 
 // Unclaimed pixels are re-resolved on every render because addSubset() shrinks them.
@@ -248,7 +248,7 @@ void NeoPixelManager::render(SubsetId subsetId, const PatternSlot &slot,
                              uint32_t elapsedMilliseconds)
 {
     SubsetRange range;
-    if (resolveRange(subsetId, range))
+    if (!resolveRange(subsetId, range))
     {
         return;
     }

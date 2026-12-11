@@ -7,8 +7,8 @@
  * The MidiMap, PatternMap and value parameter array are held by reference and must outlive
  * the managers. Returned message and pattern references stay valid for that lifetime, so
  * pattern addresses can be compared to detect a change. Configuration is not validated.
- * Every executeAction() returns false on success and true if the action does not belong to
- * the manager.
+ * Every executeAction() returns true if the action was applied and false if the action does
+ * not belong to the manager.
  */
 #pragma once
 
@@ -39,7 +39,7 @@ public:
     /** @brief Clear all secondary values and reselect the default snap. */
     void reset();
 
-    /** @brief Apply a snap group press. @return false on success, true if not a snap action. */
+    /** @brief Apply a snap group press. @return true on success, false if not a snap action. */
     bool executeAction(ControlAction action);
 
     /** @brief Message sent before a snap when mode messages are enabled. */
@@ -77,7 +77,7 @@ public:
     /** @brief Message sent when entering preset mode. */
     const MidiMessage &presetModeMessage() const;
 
-    /** @brief Apply PresetUp or PresetDown. @return false on success, true for any other action. */
+    /** @brief Apply PresetUp or PresetDown. @return true on success, false for any other action. */
     bool executeAction(ControlAction action);
 
     /** @brief Message for the latest action. */
@@ -111,7 +111,7 @@ public:
 
     /**
      * @brief Advance the state machine.
-     * @return false on success, true if not a looper action (state is unchanged).
+     * @return true on success, false if not a looper action (state is unchanged).
      */
     bool executeAction(ControlAction action);
 
@@ -144,7 +144,7 @@ public:
 
     /**
      * @brief Toggle a stomp.
-     * @return false on success, true if not a stomp action (state is unchanged).
+     * @return true on success, false if not a stomp action (state is unchanged).
      */
     bool executeAction(ControlAction action);
 
@@ -183,7 +183,7 @@ public:
      * @brief Select the next parameter, or step the selected value.
      *
      * Encoder steps within 40 ms of the previous step are multiplied by 4, within 80 ms by 2.
-     * @return false on success, true if not a value action.
+     * @return true on success, false if not a value action.
      */
     bool executeAction(ControlAction action);
 

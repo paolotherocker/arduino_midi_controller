@@ -193,7 +193,7 @@ private:
  * patterns, then write() to push the buffer to the LEDs. Not interrupt-safe.
  * Instantiate through NeoPixelStrip, which owns the pixel buffer.
  *
- * Functions returning bool use false for success and true for failure.
+ * Functions returning bool use true for success and false for failure.
  */
 class NeoPixelManager
 {
@@ -210,10 +210,10 @@ public:
     /** @return Number of pixels on the strip. */
     size_t size() const;
 
-    /** @brief Read a pixel. @return true if `index` >= size(). */
+    /** @brief Read a pixel. @return false if `index` >= size(). */
     bool getPixel(size_t index, CRGB &colour) const;
 
-    /** @brief Set a pixel in the buffer. @return true if `index` >= size(). */
+    /** @brief Set a pixel in the buffer. @return false if `index` >= size(). */
     bool setPixel(size_t index, const CRGB &colour);
 
     /**
@@ -227,7 +227,7 @@ public:
      * @brief Claim the next contiguous block of pixels.
      * @param[out] subsetId Receives the new subset id.
      * @param length Pixel count, or kRemainingPixels for all unclaimed pixels.
-     * @return true if `length` exceeds the unclaimed pixels or kMaximumSubsets subsets exist.
+     * @return false if `length` exceeds the unclaimed pixels or kMaximumSubsets subsets exist.
      */
     bool addSubset(SubsetId &subsetId, size_t length = kRemainingPixels);
 
@@ -238,7 +238,7 @@ public:
      * @brief Length of a subset.
      * @param subsetId Id from addSubset(), or kUnclaimed.
      * @param[out] length Receives the pixel count.
-     * @return true if the id does not exist.
+     * @return false if the id does not exist.
      */
     bool subsetLength(SubsetId subsetId, size_t &length) const;
 
@@ -252,7 +252,7 @@ public:
      * @brief Attach a pattern to a subset, replacing any existing one, and render it.
      * @param pattern Valid pattern.
      * @param subsetId Id from addSubset(), or kUnclaimed.
-     * @return true if the pattern is invalid or the subset does not exist.
+     * @return false if the pattern is invalid or the subset does not exist.
      */
     bool setPattern(const NeoPixelPattern &pattern, SubsetId subsetId = kUnclaimed);
 
@@ -316,18 +316,18 @@ public:
 
     /**
      * @brief Register the strip with FastLED and blank it.
-     * @return true if called more than once.
+     * @return false if called more than once.
      */
     bool begin()
     {
         if (started_)
         {
-            return true;
+            return false;
         }
         FastLED.addLeds<WS2812, DataPin, ColourOrder>(buffer_, PixelCount);
         started_ = true;
         clear();
-        return false;
+        return true;
     }
 
 private:
