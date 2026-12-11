@@ -140,18 +140,16 @@ void MidiController::halt()
     config_.display.showError(kHaltDisplayCode);
 }
 
-bool MidiController::coalesce(const MidiMessage &message)
+void MidiController::removeSuperseded(const MidiMessage &message)
 {
     for (size_t offset = 0; offset < queueCount_; ++offset)
     {
-        MidiMessage &queued = queue_[(queueHead_ + offset) % kMessageQueueCapacity];
-        if (isSameController(queued, message))
+        if (isSameController(queue_[(queueHead_ + offset) % kMessageQueueCapacity], message))
         {
-            queued = message;
-            return true;
+            removeQueued(offset);
+            return;
         }
     }
-    return false;
 }
 
 void MidiController::removeQueued(size_t offset)
@@ -181,10 +179,8 @@ void MidiController::dropOldest()
 
 void MidiController::enqueue(const MidiMessage &message)
 {
-    if (coalesce(message))
-    {
-        return;
-    }
+    // The older value is obsolete. Re-queueing at the back keeps the order of actions.
+    removeSuperseded(message);
     if (queueCount_ >= kMessageQueueCapacity)
     {
         dropOldest();

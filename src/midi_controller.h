@@ -48,9 +48,11 @@ struct MidiControllerConfig
  *
  * Messages are sent at most one per 8 ms from a 32-entry queue. A message the transport
  * rejects is dropped at once and reported by lastSendFailed(). When a control change is
- * queued, a pending control change for the same channel and controller is overwritten. When
- * the queue is full, the oldest queued control change is dropped, or failing that the oldest
- * message. A drop is reported by lastMessageDropped().
+ * queued, a pending control change for the same channel and controller is removed and the
+ * new one is added at the back, so messages are sent in the order the actions occurred
+ * (for example a preset change is always sent before the snap reset that follows it).
+ * When the queue is full, the oldest queued control change is dropped, or failing that the
+ * oldest message. A drop is reported by lastMessageDropped().
  *
  * The display and the LED strip are refreshed together at 60 Hz, on every frame.
  *
@@ -98,7 +100,7 @@ private:
     void halt();
 
     void enqueue(const MidiMessage &message);
-    bool coalesce(const MidiMessage &message);
+    void removeSuperseded(const MidiMessage &message);
     void dropOldest();
     void removeQueued(size_t offset);
     void queueSnap();
