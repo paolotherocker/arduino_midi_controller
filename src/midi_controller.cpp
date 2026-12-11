@@ -87,7 +87,7 @@ bool MidiController::begin()
     const NeoPixelPattern off = NeoPixelPattern::off();
     for (size_t index = 0; index < config_.ledModeCount; ++index)
     {
-        if (config_.pixels.setPattern(off, static_cast<NeoPixelManager::SubsetId>(index)))
+        if (!config_.pixels.setPattern(off, static_cast<NeoPixelManager::SubsetId>(index)))
         {
             halt();
             return true;
@@ -199,7 +199,7 @@ void MidiController::refreshLeds()
         {
             continue;
         }
-        if (!config_.pixels.setPattern(*pattern, static_cast<NeoPixelManager::SubsetId>(index)))
+        if (config_.pixels.setPattern(*pattern, static_cast<NeoPixelManager::SubsetId>(index)))
         {
             appliedPatterns_[index] = pattern;
         }
@@ -243,7 +243,7 @@ void MidiController::sendNextMessage(uint32_t nowMilliseconds)
     // Messages are discarded while the host is absent so the queue cannot overflow.
     if (config_.output.isReady())
     {
-        lastSendFailed_ = config_.output.send(queue_[queueHead_]);
+        lastSendFailed_ = !config_.output.send(queue_[queueHead_]);
         if (lastSendFailed_)
         {
             return;
@@ -291,7 +291,7 @@ void MidiController::update()
     }
 
     refreshLeds();
-    lastDisplayFailed_ = config_.display.refresh(preset_.value(), snap_.value(), touchedValue, now);
+    lastDisplayFailed_ = !config_.display.refresh(preset_.value(), snap_.value(), touchedValue, now);
     config_.pixels.update();
     config_.pixels.write();
     sendNextMessage(now);

@@ -20,7 +20,7 @@ struct ValueReadout
  * Implementations decide what to show and when. Methods are non-blocking
  * apart from the short bus transfer needed for a change; nothing is
  * written when nothing changed. Not interrupt-safe; call from loop() only.
- * Methods that can fail return a bool: false on success, true on failure.
+ * Methods that can fail return a bool: true on success, false on failure.
  */
 class Display
 {
@@ -32,7 +32,7 @@ public:
      * @param touchedValue Value target selected or changed this cycle, or
      *        nullptr if none. Copied; need not outlive the call.
      * @param nowMilliseconds Current time from millis().
-     * @return false on success, true on failure.
+     * @return true on success, false on failure.
      */
     virtual bool refresh(uint8_t preset,
                          uint8_t snap,
@@ -44,7 +44,7 @@ public:
      *
      * Later refresh() calls leave the display unchanged.
      * @param code Error code, 0 to 255.
-     * @return false on success, true on failure.
+     * @return true on success, false on failure.
      */
     virtual bool showError(uint8_t code) = 0;
 
@@ -79,7 +79,7 @@ public:
 
     /**
      * @brief Applies brightness and blanks the display.
-     * @return false on success, true on failure.
+     * @return true on success, false on failure.
      * @note The driver does not report bus errors.
      */
     bool begin();
@@ -90,7 +90,7 @@ public:
      * Presets above 99 show as 99. Snaps above 9 show their last digit.
      * A label with no segment pattern shows as a blank. Does nothing once
      * an error is shown.
-     * @return false on success, true on failure.
+     * @return true on success, false on failure.
      */
     bool refresh(uint8_t preset,
                  uint8_t snap,
@@ -99,7 +99,7 @@ public:
 
     /**
      * @brief Shows "Eccc" and latches it. Codes are zero padded.
-     * @return false on success, true on failure.
+     * @return true on success, false on failure.
      */
     bool showError(uint8_t code) override;
 
@@ -172,12 +172,12 @@ public:
     NullDisplay(const NullDisplay &) = delete;
     NullDisplay &operator=(const NullDisplay &) = delete;
 
-    /** @return Always false. */
-    bool begin() { return false; }
+    /** @return Always true. */
+    bool begin() { return true; }
 
-    /** @return Always false. */
-    bool refresh(uint8_t, uint8_t, const ValueReadout *, uint32_t) override { return false; }
+    /** @return Always true. */
+    bool refresh(uint8_t, uint8_t, const ValueReadout *, uint32_t) override { return true; }
 
-    /** @return Always false. */
-    bool showError(uint8_t) override { return false; }
+    /** @return Always true. */
+    bool showError(uint8_t) override { return true; }
 };

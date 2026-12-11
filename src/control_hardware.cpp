@@ -32,7 +32,7 @@ bool Button::begin()
     state_ = State::Idle;
     pendingEvent_ = ButtonEvent::None;
     initialised_ = true;
-    return false;
+    return true;
 }
 
 void Button::update()
@@ -122,7 +122,7 @@ bool KY040::begin()
     counterClockwiseTransition_ =
         static_cast<uint8_t>((rest << kStatusBitsPerState) | (rest ^ kDataBit));
     initialised_ = true;
-    return false;
+    return true;
 }
 
 void KY040::update()

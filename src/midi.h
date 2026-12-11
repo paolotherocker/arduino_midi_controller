@@ -288,7 +288,7 @@ public:
 
     /**
      * @brief Starts the transport. Call once from setup().
-     * @return false on success, true on failure.
+     * @return true on success, false on failure.
      */
     virtual bool begin() = 0;
 
@@ -298,7 +298,7 @@ public:
     /**
      * @brief Sends one message without blocking.
      * @param message Valid message to send. Call only while isReady() is true.
-     * @return false on success, true if the transport cannot accept the message now
+     * @return true on success, false if the transport cannot accept the message now
      *         (the message is dropped).
      */
     virtual bool send(const MidiMessage &message) = 0;
@@ -321,7 +321,7 @@ public:
     MidiUart(const MidiUart &) = delete;
     MidiUart &operator=(const MidiUart &) = delete;
 
-    /** @return Always false. */
+    /** @return Always true. */
     bool begin() override;
     bool isReady() const override;
     bool send(const MidiMessage &message) override;
@@ -350,7 +350,7 @@ public:
     MidiUsb(const MidiUsb &) = delete;
     MidiUsb &operator=(const MidiUsb &) = delete;
 
-    /** @return false on success, true if the USB MIDI interface could not be registered. */
+    /** @return true on success, false if the USB MIDI interface could not be registered. */
     bool begin() override;
 
     /** @return True once the host has mounted the device. */

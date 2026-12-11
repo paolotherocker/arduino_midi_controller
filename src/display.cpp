@@ -75,7 +75,7 @@ bool Tm1637StatusDisplay::begin()
     const uint8_t blank[kDigitCount] = {
         kSegmentBlank, kSegmentBlank, kSegmentBlank, kSegmentBlank};
     writeIfChanged(blank);
-    return false;
+    return true;
 }
 
 bool Tm1637StatusDisplay::refresh(uint8_t preset,
@@ -85,7 +85,7 @@ bool Tm1637StatusDisplay::refresh(uint8_t preset,
 {
     if (errorLatched_)
     {
-        return false;
+        return true;
     }
     if (touchedValue != nullptr)
     {
@@ -121,7 +121,7 @@ bool Tm1637StatusDisplay::refresh(uint8_t preset,
         segments[3] = encodeDigit(snap);
     }
     writeIfChanged(segments);
-    return false;
+    return true;
 }
 
 bool Tm1637StatusDisplay::showError(uint8_t code)
@@ -133,7 +133,7 @@ bool Tm1637StatusDisplay::showError(uint8_t code)
         encodeDigit((code / kDecimalBase) % kDecimalBase),
         encodeDigit(code)};
     writeIfChanged(segments);
-    return false;
+    return true;
 }
 
 void Tm1637StatusDisplay::writeIfChanged(const uint8_t (&segments)[kDigitCount])

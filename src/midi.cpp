@@ -127,7 +127,7 @@ bool MidiUart::begin()
 {
     serialPort_.begin(kUartBaudRate);
     started_ = true;
-    return false;
+    return true;
 }
 
 bool MidiUart::isReady() const
@@ -144,9 +144,9 @@ bool MidiUart::send(const MidiMessage &message)
     const int available = serialPort_.availableForWrite();
     if (available < 0 || static_cast<size_t>(available) < length)
     {
-        return true;
+        return false;
     }
-    return serialPort_.write(bytes, length) != length;
+    return serialPort_.write(bytes, length) == length;
 }
 
 void MidiUart::update()
@@ -175,10 +175,10 @@ bool MidiUsb::begin()
     }
     if (!usbMidi_.begin())
     {
-        return true;
+        return false;
     }
     started_ = true;
-    return false;
+    return true;
 }
 
 bool MidiUsb::isReady() const
@@ -193,7 +193,7 @@ bool MidiUsb::send(const MidiMessage &message)
 
     // Byte 0: cable number 0 (high nibble) and code index number (low nibble).
     const uint8_t packet[kUsbPacketLength] = {message.usbCodeIndex(), bytes[0], bytes[1], bytes[2]};
-    return !usbMidi_.writePacket(packet);
+    return usbMidi_.writePacket(packet);
 }
 
 void MidiUsb::update()
