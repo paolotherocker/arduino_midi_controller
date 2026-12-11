@@ -75,121 +75,49 @@ MidiController::MidiController(const MidiControllerConfig &config)
       outputWasReady_(false),
       snapSyncPending_(false),
       outputReadyMilliseconds_(0),
-      error_(ConfigError::None),
-      lastSendResult_(MidiResult::Ok),
-      lastDisplayResult_(DisplayResult::Ok)
+      halted_(false),
+      lastSendFailed_(false),
+      lastDisplayFailed_(false)
 {
 }
 
-ConfigError MidiController::begin()
+bool MidiController::begin()
 {
-    const ConfigError result = validateConfiguration();
-    return result == ConfigError::None ? result : fail(result);
-}
-
-ConfigError MidiController::error() const
-{
-    return error_;
-}
-
-MidiResult MidiController::lastSendResult() const
-{
-    return lastSendResult_;
-}
-
-DisplayResult MidiController::lastDisplayResult() const
-{
-    return lastDisplayResult_;
-}
-
-ConfigError MidiController::fail(ConfigError code)
-{
-    error_ = code;
-    config_.pixels.clear();
-    config_.pixels.write();
-    // The error is already latched; a display fault cannot be reported any further.
-    config_.display.showError(static_cast<uint8_t>(code));
-    return code;
-}
-
-ConfigError MidiController::validateConfiguration()
-{
-    ConfigError result = config_.midiMap.validate();
-    if (result != ConfigError::None)
-    {
-        return result;
-    }
-    result = config_.patternMap.validate();
-    if (result != ConfigError::None)
-    {
-        return result;
-    }
-    result = snap_.begin();
-    if (result != ConfigError::None)
-    {
-        return result;
-    }
-    if (config_.controlCount > 0 && config_.controls == nullptr)
-    {
-        return ConfigError::InvalidAction;
-    }
-    for (size_t index = 0; index < config_.controlCount; ++index)
-    {
-        if (config_.controls[index] == nullptr)
-        {
-            return ConfigError::InvalidAction;
-        }
-    }
-    if (config_.ledModeCount > NeoPixelManager::kMaximumSubsets ||
-        (config_.ledModeCount > 0 && config_.ledModes == nullptr))
-    {
-        return ConfigError::LedMapSize;
-    }
     // Setting a pattern fails for a subset that does not exist on the strip.
     const NeoPixelPattern off = NeoPixelPattern::off();
     for (size_t index = 0; index < config_.ledModeCount; ++index)
     {
-        if (config_.pixels.setPattern(off, static_cast<NeoPixelManager::SubsetId>(index)) !=
-            NeoPixelResult::Ok)
+        if (config_.pixels.setPattern(off, static_cast<NeoPixelManager::SubsetId>(index)))
         {
-            return ConfigError::LedMapSize;
-        }
-    }
-    return validateValueParameters();
-}
-
-bool MidiController::anyControlReports(ControlAction action) const
-{
-    for (size_t index = 0; index < config_.controlCount; ++index)
-    {
-        if (config_.controls[index]->reportsAction(action))
-        {
+            halt();
             return true;
         }
     }
     return false;
 }
 
-bool MidiController::anyControlReportsRange(ControlAction first, ControlAction last) const
+bool MidiController::error() const
 {
-    for (uint8_t raw = static_cast<uint8_t>(first); raw <= static_cast<uint8_t>(last); ++raw)
-    {
-        if (anyControlReports(static_cast<ControlAction>(raw)))
-        {
-            return true;
-        }
-    }
-    return false;
+    return halted_;
 }
 
-ConfigError MidiController::validateValueParameters()
+bool MidiController::lastSendFailed() const
 {
-    if (config_.valueParameterCount > 0)
-    {
-        return value_.begin();
-    }
-    const bool valueUsed = anyControlReportsRange(ControlAction::ValueUp, ControlAction::ValueDisplay);
-    return valueUsed ? ConfigError::ValueUnconfigured : ConfigError::None;
+    return lastSendFailed_;
+}
+
+bool MidiController::lastDisplayFailed() const
+{
+    return lastDisplayFailed_;
+}
+
+void MidiController::halt()
+{
+    halted_ = true;
+    config_.pixels.clear();
+    config_.pixels.write();
+    // The halt is already latched; a display fault cannot be reported any further.
+    config_.display.showError(kHaltDisplayCode);
 }
 
 bool MidiController::enqueue(const MidiMessage &message)
@@ -213,47 +141,35 @@ bool MidiController::queueSnap()
     return enqueue(snap_.message());
 }
 
-ConfigError MidiController::handleAction(ControlAction action)
+bool MidiController::handleAction(ControlAction action)
 {
-    ConfigError result = ConfigError::None;
-    bool queued = true;
-
     if (isSnapAction(action))
     {
-        result = snap_.executeAction(action);
-        queued = result != ConfigError::None || queueSnap();
+        return snap_.executeAction(action) || !queueSnap();
     }
-    else if (action == ControlAction::PresetUp || action == ControlAction::PresetDown)
+    if (action == ControlAction::PresetUp || action == ControlAction::PresetDown)
     {
-        result = preset_.executeAction(action);
-        if (result == ConfigError::None)
+        if (preset_.executeAction(action))
         {
-            queued = enqueue(preset_.message());
-            snap_.reset();
-            queued = queued && enqueue(snap_.message());
+            return true;
         }
+        const bool presetQueued = enqueue(preset_.message());
+        snap_.reset();
+        return !(presetQueued && enqueue(snap_.message()));
     }
-    else if (isLooperAction(action))
+    if (isLooperAction(action))
     {
-        result = looper_.executeAction(action);
-        queued = result != ConfigError::None || enqueue(looper_.message());
+        return looper_.executeAction(action) || !enqueue(looper_.message());
     }
-    else if (isStompAction(action))
+    if (isStompAction(action))
     {
-        result = stomp_.executeAction(action);
-        queued = result != ConfigError::None || enqueue(stomp_.message());
+        return stomp_.executeAction(action) || !enqueue(stomp_.message());
     }
-    else if (isValueAction(action))
+    if (isValueAction(action))
     {
-        result = value_.executeAction(action);
-        queued = result != ConfigError::None || enqueue(value_.message());
+        return value_.executeAction(action) || !enqueue(value_.message());
     }
-
-    if (result != ConfigError::None)
-    {
-        return result;
-    }
-    return queued ? ConfigError::None : ConfigError::QueueOverflow;
+    return false;
 }
 
 const NeoPixelPattern *MidiController::patternFor(LedMode ledMode) const
@@ -283,8 +199,7 @@ void MidiController::refreshLeds()
         {
             continue;
         }
-        if (config_.pixels.setPattern(*pattern, static_cast<NeoPixelManager::SubsetId>(index)) ==
-            NeoPixelResult::Ok)
+        if (!config_.pixels.setPattern(*pattern, static_cast<NeoPixelManager::SubsetId>(index)))
         {
             appliedPatterns_[index] = pattern;
         }
@@ -311,7 +226,7 @@ void MidiController::syncOutputState(uint32_t nowMilliseconds)
         snapSyncPending_ = false;
         if (!queueSnap())
         {
-            fail(ConfigError::QueueOverflow);
+            halt();
         }
     }
 }
@@ -328,8 +243,8 @@ void MidiController::sendNextMessage(uint32_t nowMilliseconds)
     // Messages are discarded while the host is absent so the queue cannot overflow.
     if (config_.output.isReady())
     {
-        lastSendResult_ = config_.output.send(queue_[queueHead_]);
-        if (lastSendResult_ == MidiResult::TransmitBufferFull)
+        lastSendFailed_ = config_.output.send(queue_[queueHead_]);
+        if (lastSendFailed_)
         {
             return;
         }
@@ -340,14 +255,14 @@ void MidiController::sendNextMessage(uint32_t nowMilliseconds)
 
 void MidiController::update()
 {
-    if (error_ != ConfigError::None)
+    if (halted_)
     {
         return;
     }
     const uint32_t now = millis();
     config_.output.update();
     syncOutputState(now);
-    if (error_ != ConfigError::None)
+    if (halted_)
     {
         return;
     }
@@ -361,10 +276,9 @@ void MidiController::update()
         {
             continue;
         }
-        const ConfigError result = handleAction(action);
-        if (result != ConfigError::None)
+        if (handleAction(action))
         {
-            fail(result);
+            halt();
             return;
         }
         if (isValueAction(action))
@@ -377,7 +291,7 @@ void MidiController::update()
     }
 
     refreshLeds();
-    lastDisplayResult_ = config_.display.refresh(preset_.value(), snap_.value(), touchedValue, now);
+    lastDisplayFailed_ = config_.display.refresh(preset_.value(), snap_.value(), touchedValue, now);
     config_.pixels.update();
     config_.pixels.write();
     sendNextMessage(now);

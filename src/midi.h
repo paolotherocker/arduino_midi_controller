@@ -20,19 +20,6 @@
 #include <Arduino.h>
 #include <Adafruit_TinyUSB.h>
 
-/** @brief Status of message construction and transmission. */
-enum class MidiResult : uint8_t
-{
-    Ok,
-    InvalidChannel,
-    InvalidDataValue,
-    InvalidMessage,
-    BufferTooSmall,
-    NotReady,
-    BeginFailed,
-    TransmitBufferFull,
-};
-
 /** @brief Supported message types. None marks an invalid message. */
 enum class MidiMessageType : uint8_t
 {
@@ -101,21 +88,22 @@ namespace midi_detail
 } // namespace midi_detail
 
 /**
- * @brief Immutable MIDI message, validated on construction.
+ * @brief Immutable MIDI message.
  *
- * Check status() after construction. If it is not Ok, type() is None and
- * send() rejects the message with the same status. The static factory
- * functions are the preferred way to build messages. Construction, factories
- * and accessors are constexpr.
+ * Construction never fails. Call isValid() before using a message: length(),
+ * usbCodeIndex() and encode() treat an invalid message as empty. Transports do not
+ * check messages, so only valid messages may be sent. The static factory functions
+ * are the preferred way to build messages. Construction, factories and accessors
+ * are constexpr.
  */
 class MidiMessage
 {
 public:
-    /** @brief Creates an invalid message (status InvalidMessage). */
+    /** @brief Creates an invalid message (type None). */
     constexpr MidiMessage() = default;
 
     /**
-     * @brief Creates and validates a message.
+     * @brief Creates a message. Arguments are checked by isValid().
      *
      * | type              | firstData             | secondData            |
      * |-------------------|-----------------------|-----------------------|
@@ -134,43 +122,22 @@ public:
      * @param channel Zero-based channel, 0 to 15. Ignored for realtime messages.
      * @param firstData First data byte, see table. Ignored if unused.
      * @param secondData Second data byte, see table. Ignored if unused.
-     * @note Failure sets status() to InvalidChannel, InvalidDataValue or InvalidMessage.
      */
     constexpr MidiMessage(MidiMessageType type, uint8_t channel, uint8_t firstData = 0, uint8_t secondData = 0)
     {
         const midi_detail::MessageClass messageClass = midi_detail::classify(type);
-        if (messageClass == midi_detail::MessageClass::Invalid)
-        {
-            return;
-        }
-
         const bool hasChannel = messageClass != midi_detail::MessageClass::Realtime;
-        if (hasChannel && channel > midi_limits::kMaximumChannel)
-        {
-            status_ = MidiResult::InvalidChannel;
-            return;
-        }
-
-        const bool usesFirst = hasChannel;
         const bool usesSecond = messageClass == midi_detail::MessageClass::ChannelTwoData;
-        if ((usesFirst && firstData > midi_limits::kMaximumDataValue) ||
-            (usesSecond && secondData > midi_limits::kMaximumDataValue))
-        {
-            status_ = MidiResult::InvalidDataValue;
-            return;
-        }
 
         type_ = type;
-        status_ = MidiResult::Ok;
         channel_ = hasChannel ? channel : 0;
-        firstData_ = usesFirst ? firstData : 0;
+        firstData_ = hasChannel ? firstData : 0;
         secondData_ = usesSecond ? secondData : 0;
     }
 
     /**
      * @name Factory functions
-     * Each returns a validated message. Invalid arguments give a message
-     * whose status() is InvalidChannel or InvalidDataValue.
+     * Each returns a message. Invalid arguments give a message whose isValid() is false.
      * @{
      */
 
@@ -217,13 +184,9 @@ public:
      */
     static constexpr MidiMessage pitchBend(uint8_t channel, int16_t value)
     {
-        if (channel > midi_limits::kMaximumChannel)
-        {
-            return MidiMessage(MidiResult::InvalidChannel);
-        }
         if (value < midi_limits::kPitchBendMinimum || value > midi_limits::kPitchBendMaximum)
         {
-            return MidiMessage(MidiResult::InvalidDataValue);
+            return MidiMessage();
         }
         const uint16_t raw = static_cast<uint16_t>(value + kPitchBendCentre);
         const uint8_t leastSignificant = static_cast<uint8_t>(raw & midi_limits::kMaximumDataValue);
@@ -251,13 +214,34 @@ public:
 
     /** @} */
 
-    /** @brief Validation result from construction. */
-    constexpr MidiResult status() const { return status_; }
+    /**
+     * @brief Checks the message type, channel and data bytes.
+     * @return True if the type is not None, the channel is 0 to 15 (channel messages only)
+     *         and every used data byte is 0 to 127.
+     */
+    constexpr bool isValid() const
+    {
+        const midi_detail::MessageClass messageClass = midi_detail::classify(type_);
+        if (messageClass == midi_detail::MessageClass::Invalid)
+        {
+            return false;
+        }
 
-    /** @brief Returns true if status() is Ok. */
-    constexpr bool isValid() const { return status_ == MidiResult::Ok; }
+        const bool hasChannel = messageClass != midi_detail::MessageClass::Realtime;
+        if (hasChannel && channel_ > midi_limits::kMaximumChannel)
+        {
+            return false;
+        }
 
-    /** @brief Message type, or None if invalid. */
+        const bool usesSecond = messageClass == midi_detail::MessageClass::ChannelTwoData;
+        if (hasChannel && firstData_ > midi_limits::kMaximumDataValue)
+        {
+            return false;
+        }
+        return !(usesSecond && secondData_ > midi_limits::kMaximumDataValue);
+    }
+
+    /** @brief Message type as constructed. None for a default-constructed message. */
     constexpr MidiMessageType type() const { return type_; }
 
     /** @brief Zero-based channel. Zero for realtime messages. */
@@ -280,23 +264,17 @@ public:
 
     /**
      * @brief Writes the raw MIDI bytes without running status.
-     * @param buffer Destination.
-     * @param capacity Size of @p buffer in bytes (midi_limits::kMaximumMessageLength always suffices).
-     * @param encodedLength Receives the byte count on success.
-     * @return Ok, InvalidMessage or BufferTooSmall.
+     * @param buffer Destination, midi_limits::kMaximumMessageLength bytes.
+     * @return Number of bytes written: 0 if the message is invalid, otherwise 1 to 3.
      */
-    MidiResult encode(uint8_t *buffer, size_t capacity, size_t &encodedLength) const;
+    size_t encode(uint8_t (&buffer)[midi_limits::kMaximumMessageLength]) const;
 
 private:
     static constexpr uint8_t kPitchBendShift = 7;
     static constexpr int16_t kPitchBendCentre = 8192;
     static constexpr uint8_t kRealtimeChannel = 0;
 
-    /** @brief Creates an invalid message carrying the given failure status. */
-    explicit constexpr MidiMessage(MidiResult failure) : status_(failure) {}
-
     MidiMessageType type_ = MidiMessageType::None;
-    MidiResult status_ = MidiResult::InvalidMessage;
     uint8_t channel_ = 0;
     uint8_t firstData_ = 0;
     uint8_t secondData_ = 0;
@@ -308,19 +286,22 @@ class MidiOutput
 public:
     virtual ~MidiOutput() = default;
 
-    /** @brief Starts the transport. Call once from setup(). */
-    virtual MidiResult begin() = 0;
+    /**
+     * @brief Starts the transport. Call once from setup().
+     * @return false on success, true on failure.
+     */
+    virtual bool begin() = 0;
 
     /** @brief Returns true when messages can be sent now. */
     virtual bool isReady() const = 0;
 
     /**
      * @brief Sends one message without blocking.
-     * @param message Message to send.
-     * @return Ok, the message's own error status if invalid, NotReady, or
-     *         TransmitBufferFull if the transport cannot accept it now (the message is dropped).
+     * @param message Valid message to send. Call only while isReady() is true.
+     * @return false on success, true if the transport cannot accept the message now
+     *         (the message is dropped).
      */
-    virtual MidiResult send(const MidiMessage &message) = 0;
+    virtual bool send(const MidiMessage &message) = 0;
 
     /** @brief Services the transport. Call regularly from loop(). Discards any received data. */
     virtual void update() = 0;
@@ -340,9 +321,10 @@ public:
     MidiUart(const MidiUart &) = delete;
     MidiUart &operator=(const MidiUart &) = delete;
 
-    MidiResult begin() override;
+    /** @return Always false. */
+    bool begin() override;
     bool isReady() const override;
-    MidiResult send(const MidiMessage &message) override;
+    bool send(const MidiMessage &message) override;
     void update() override;
 
 private:
@@ -368,13 +350,13 @@ public:
     MidiUsb(const MidiUsb &) = delete;
     MidiUsb &operator=(const MidiUsb &) = delete;
 
-    /** @return Ok, or BeginFailed if the USB MIDI interface could not be registered. */
-    MidiResult begin() override;
+    /** @return false on success, true if the USB MIDI interface could not be registered. */
+    bool begin() override;
 
     /** @return True once the host has mounted the device. */
     bool isReady() const override;
 
-    MidiResult send(const MidiMessage &message) override;
+    bool send(const MidiMessage &message) override;
     void update() override;
 
 private:

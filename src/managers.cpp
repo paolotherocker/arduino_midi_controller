@@ -10,7 +10,6 @@ namespace
     constexpr uint8_t kFastStepMultiplier = 4;
     constexpr uint32_t kMediumStepMilliseconds = 80;
     constexpr uint8_t kMediumStepMultiplier = 2;
-    constexpr uint8_t kMaximumDataValue = midi_limits::kMaximumDataValue;
     constexpr uint8_t kSnapGroupSize = 2;
 
     static_assert(static_cast<uint8_t>(ControlAction::Snap7And8) -
@@ -84,21 +83,11 @@ SnapManager::SnapManager(const MidiMap &midiMap, const PatternMap &patternMap, u
     : midiMap_(midiMap),
       patternMap_(patternMap),
       defaultSnap_(defaultSnap),
-      defaultValid_(defaultSnap >= 1 && defaultSnap <= manager_limits::kSnapCount),
       secondary_{},
       activeGroup_(0),
       value_(1)
 {
-    if (!defaultValid_)
-    {
-        defaultSnap_ = 1;
-    }
     reset();
-}
-
-ConfigError SnapManager::begin()
-{
-    return defaultValid_ ? ConfigError::None : ConfigError::SnapDefault;
 }
 
 void SnapManager::reset()
@@ -112,12 +101,12 @@ void SnapManager::reset()
     value_ = defaultSnap_;
 }
 
-ConfigError SnapManager::executeAction(ControlAction action)
+bool SnapManager::executeAction(ControlAction action)
 {
     size_t group = 0;
     if (!snapGroupFromAction(action, group))
     {
-        return ConfigError::InvalidAction;
+        return true;
     }
 
     bool secondary = secondary_[group];
@@ -128,7 +117,7 @@ ConfigError SnapManager::executeAction(ControlAction action)
     activeGroup_ = group;
     secondary_[group] = secondary;
     value_ = static_cast<uint8_t>(group * kSnapGroupSize + 1 + (secondary ? 1 : 0));
-    return ConfigError::None;
+    return false;
 }
 
 const MidiMessage &SnapManager::snapModeMessage() const
@@ -176,7 +165,7 @@ const MidiMessage &PresetManager::presetModeMessage() const
     return midiMap_.presetMode;
 }
 
-ConfigError PresetManager::executeAction(ControlAction action)
+bool PresetManager::executeAction(ControlAction action)
 {
     if (action == ControlAction::PresetUp)
     {
@@ -190,9 +179,9 @@ ConfigError PresetManager::executeAction(ControlAction action)
     }
     else
     {
-        return ConfigError::InvalidAction;
+        return true;
     }
-    return ConfigError::None;
+    return false;
 }
 
 const MidiMessage &PresetManager::message() const
@@ -232,12 +221,12 @@ const MidiMessage *LooperManager::messageFor(ControlAction action) const
     }
 }
 
-ConfigError LooperManager::executeAction(ControlAction action)
+bool LooperManager::executeAction(ControlAction action)
 {
     const MidiMessage *message = messageFor(action);
     if (message == nullptr)
     {
-        return ConfigError::InvalidAction;
+        return true;
     }
 
     switch (action)
@@ -277,7 +266,7 @@ ConfigError LooperManager::executeAction(ControlAction action)
         break;
     }
     message_ = message;
-    return ConfigError::None;
+    return false;
 }
 
 const MidiMessage &LooperManager::message() const
@@ -321,16 +310,16 @@ bool StompManager::isOn(ControlAction action) const
     return stompFromAction(action, index) && states_[index];
 }
 
-ConfigError StompManager::executeAction(ControlAction action)
+bool StompManager::executeAction(ControlAction action)
 {
     size_t index = 0;
     if (!stompFromAction(action, index))
     {
-        return ConfigError::InvalidAction;
+        return true;
     }
     states_[index] = !states_[index];
     lastIndex_ = index;
-    return ConfigError::None;
+    return false;
 }
 
 const MidiMessage &StompManager::message() const
@@ -355,58 +344,25 @@ ValueManager::ValueManager(const MidiMap &midiMap, ValueParameter *parameters, s
       parameters_(parameters),
       parameterCount_(parameterCount),
       index_(0),
-      ready_(false),
       hasStepped_(false),
       lastStepMilliseconds_(0)
 {
 }
 
-ConfigError ValueManager::begin()
+bool ValueManager::executeAction(ControlAction action)
 {
-    ready_ = false;
-    if (parameters_ == nullptr || parameterCount_ == 0)
-    {
-        return ConfigError::ValueUnconfigured;
-    }
-    for (size_t index = 0; index < parameterCount_; ++index)
-    {
-        const ValueParameter &parameter = parameters_[index];
-        const bool channelValid = parameter.channel == ValueParameter::kDefaultChannel ||
-                                  parameter.channel <= midi_limits::kMaximumChannel;
-        const bool rangeValid = parameter.controller <= kMaximumDataValue &&
-                                parameter.maximumValue <= kMaximumDataValue &&
-                                parameter.minimumValue <= parameter.maximumValue &&
-                                parameter.value >= parameter.minimumValue &&
-                                parameter.value <= parameter.maximumValue && parameter.step >= 1;
-        if (!channelValid || !rangeValid)
-        {
-            return ConfigError::ValueRange;
-        }
-    }
-    index_ = 0;
-    ready_ = true;
-    return ConfigError::None;
-}
-
-ConfigError ValueManager::executeAction(ControlAction action)
-{
-    if (!ready_)
-    {
-        return ConfigError::ValueUnconfigured;
-    }
-
     switch (action)
     {
     case ControlAction::ValueDisplay:
-        return ConfigError::None;
+        return false;
     case ControlAction::ValueToggle:
         index_ = (index_ + 1) % parameterCount_;
-        return ConfigError::None;
+        return false;
     case ControlAction::ValueUp:
     case ControlAction::ValueDown:
         break;
     default:
-        return ConfigError::InvalidAction;
+        return true;
     }
 
     ValueParameter &parameter = parameters_[index_];
@@ -434,7 +390,7 @@ ConfigError ValueManager::executeAction(ControlAction action)
     }
     parameter.value = clampValue(static_cast<int16_t>(parameter.value + delta), parameter.minimumValue,
                                  parameter.maximumValue);
-    return ConfigError::None;
+    return false;
 }
 
 const ValueParameter &ValueManager::current() const
@@ -444,10 +400,6 @@ const ValueParameter &ValueManager::current() const
 
 MidiMessage ValueManager::message() const
 {
-    if (!ready_)
-    {
-        return MidiMessage();
-    }
     const ValueParameter &parameter = parameters_[index_];
     const uint8_t channel =
         parameter.channel == ValueParameter::kDefaultChannel ? midiMap_.channel : parameter.channel;

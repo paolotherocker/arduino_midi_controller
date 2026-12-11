@@ -3,8 +3,8 @@
  * @brief Definitions shared by every board configuration: the unfitted pin marker and the
  *        MIDI message map.
  *
- * Header only. The MIDI map is a compile-time constant, validated by static_assert and stored
- * in flash. It is the same for all boards, so boards do not redefine it.
+ * Header only. The MIDI map is a compile-time constant stored in flash. It is the same for
+ * all boards, so boards do not redefine it.
  */
 #pragma once
 
@@ -76,6 +76,4 @@ namespace config
 
         return map;
     }();
-
-    static_assert(kMidiMap.validate() == ConfigError::None, "config::kMidiMap is invalid");
 } // namespace config

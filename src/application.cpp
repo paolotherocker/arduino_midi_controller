@@ -25,8 +25,7 @@ Application::Application(std::index_sequence<Indices...>)
       controls_{},
       controller_(makeControllerConfig()),
       started_(false),
-      lastUpdateMilliseconds_(0),
-      configError_(ConfigError::None)
+      lastUpdateMilliseconds_(0)
 {
     // MidiController only stores the controls_ address here and reads it in begin().
     collectControls();
@@ -74,75 +73,57 @@ MidiControllerConfig Application::makeControllerConfig()
                                 config::kSendModeMessage};
 }
 
-ApplicationResult Application::fail(ApplicationResult result)
+bool Application::startStrip()
 {
-    strip_.clear();
-    strip_.write();
-    // The failure is already latched; a display fault cannot be reported any further.
-    display_.showError(static_cast<uint8_t>(kErrorCodeBase + static_cast<uint8_t>(result)));
-    return result;
-}
-
-ApplicationResult Application::startStrip()
-{
-    if (strip_.begin() != NeoPixelResult::Ok)
+    if (strip_.begin())
     {
-        return ApplicationResult::StripFailed;
+        return true;
     }
     for (size_t index = 0; index < config::kStripCount; ++index)
     {
         NeoPixelManager::SubsetId subsetId = NeoPixelManager::kUnclaimed;
-        if (strip_.addSubset(subsetId, config::kStripLength) != NeoPixelResult::Ok ||
-            subsetId != index)
+        if (strip_.addSubset(subsetId, config::kStripLength) || subsetId != index)
         {
-            return ApplicationResult::StripFailed;
+            return true;
         }
     }
-    return ApplicationResult::Ok;
+    return false;
 }
 
-ApplicationResult Application::startControls()
+bool Application::startControls()
 {
     for (Control *control : controls_)
     {
-        if (control->begin() != ControlResult::Ok)
+        if (control->begin())
         {
-            return ApplicationResult::ControlFailed;
+            return true;
         }
     }
-    return ApplicationResult::Ok;
+    return false;
 }
 
-ApplicationResult Application::begin()
+bool Application::begin()
 {
-    if (display_.begin() != DisplayResult::Ok)
+    if (display_.begin())
     {
-        return ApplicationResult::DisplayFailed;
+        return true;
     }
     // USB MIDI is registered first so it is ready before the host enumerates the device.
-    if (midi_.begin() != MidiResult::Ok)
+    if (midi_.begin())
     {
-        return fail(ApplicationResult::MidiFailed);
+        return true;
     }
-    ApplicationResult result = startStrip();
-    if (result != ApplicationResult::Ok)
+    if (startStrip() || startControls())
     {
-        return fail(result);
+        return true;
     }
-    result = startControls();
-    if (result != ApplicationResult::Ok)
+    if (controller_.begin())
     {
-        return fail(result);
-    }
-    configError_ = controller_.begin();
-    if (configError_ != ConfigError::None)
-    {
-        // MidiController has already blanked the strip and shown its own error code.
-        return ApplicationResult::ConfigurationError;
+        return true;
     }
     started_ = true;
     lastUpdateMilliseconds_ = millis();
-    return ApplicationResult::Ok;
+    return false;
 }
 
 void Application::update()
@@ -158,9 +139,4 @@ void Application::update()
     }
     lastUpdateMilliseconds_ = now;
     controller_.update();
-}
-
-ConfigError Application::configError() const
-{
-    return configError_;
 }

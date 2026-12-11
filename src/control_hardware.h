@@ -49,12 +49,6 @@ enum class LedMode : uint8_t
     Stomp4
 };
 
-/** @brief Result of begin() on Button, KY040 and every Control. */
-enum class ControlResult : uint8_t
-{
-    Ok
-};
-
 /** @brief Events reported by Button::consume(). */
 enum class ButtonEvent : uint8_t
 {
@@ -86,8 +80,11 @@ public:
                     uint32_t debounceMilliseconds = 30,
                     uint32_t longPressMilliseconds = 600);
 
-    /** @brief Configure the pin. Call once from setup(). */
-    ControlResult begin();
+    /**
+     * @brief Configure the pin. Call once from setup().
+     * @return false on success, true on failure.
+     */
+    bool begin();
 
     /** @brief Sample the pin and advance the state machine. Does nothing before begin(). */
     void update();
@@ -147,8 +144,11 @@ public:
     KY040(uint8_t dataPin, uint8_t clockPin, uint8_t inputMode = INPUT_PULLUP,
           uint32_t debounceMilliseconds = 2);
 
-    /** @brief Configure pins and capture the rest state. Call once from setup(). */
-    ControlResult begin();
+    /**
+     * @brief Configure pins and capture the rest state. Call once from setup().
+     * @return false on success, true on failure.
+     */
+    bool begin();
 
     /** @brief Sample both pins and accumulate rotation. */
     void update();
@@ -180,8 +180,11 @@ private:
 class Control
 {
 public:
-    /** @brief Configure pins. Call once from setup(). */
-    virtual ControlResult begin() = 0;
+    /**
+     * @brief Configure pins. Call once from setup().
+     * @return false on success, true on failure.
+     */
+    virtual bool begin() = 0;
 
     /**
      * @brief Poll the hardware.
@@ -229,7 +232,7 @@ public:
                            uint32_t debounceMilliseconds = 10,
                            uint32_t longPressMilliseconds = 600);
 
-    ControlResult begin() override;
+    bool begin() override;
     ControlAction update() override;
     bool reportsAction(ControlAction action) const override;
 
@@ -260,7 +263,7 @@ public:
                    ControlAction actionCounterClockwise = ControlAction::ValueDown,
                    uint32_t debounceMilliseconds = 2);
 
-    ControlResult begin() override;
+    bool begin() override;
     ControlAction update() override;
     bool reportsAction(ControlAction action) const override;
 

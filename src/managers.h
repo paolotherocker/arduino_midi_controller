@@ -6,7 +6,9 @@
  * MidiMessage and NeoPixelPattern. Non-blocking, heap-free, not interrupt-safe.
  * The MidiMap, PatternMap and value parameter array are held by reference and must outlive
  * the managers. Returned message and pattern references stay valid for that lifetime, so
- * pattern addresses can be compared to detect a change.
+ * pattern addresses can be compared to detect a change. Configuration is not validated.
+ * Every executeAction() returns false on success and true if the action does not belong to
+ * the manager.
  */
 #pragma once
 
@@ -30,18 +32,15 @@ public:
     /**
      * @param midiMap Messages to send.
      * @param patternMap LED patterns.
-     * @param defaultSnap Snap (1 to 8) selected at start-up and by reset().
+     * @param defaultSnap Snap selected at start-up and by reset(), 1 to 8.
      */
     SnapManager(const MidiMap &midiMap, const PatternMap &patternMap, uint8_t defaultSnap = 1);
-
-    /** @brief Validate configuration. @return None or SnapDefault (falls back to snap 1). */
-    ConfigError begin();
 
     /** @brief Clear all secondary values and reselect the default snap. */
     void reset();
 
-    /** @brief Apply a snap group press. @return None or InvalidAction. */
-    ConfigError executeAction(ControlAction action);
+    /** @brief Apply a snap group press. @return false on success, true if not a snap action. */
+    bool executeAction(ControlAction action);
 
     /** @brief Message sent before a snap when mode messages are enabled. */
     const MidiMessage &snapModeMessage() const;
@@ -58,8 +57,7 @@ public:
 private:
     const MidiMap &midiMap_;
     const PatternMap &patternMap_;
-    uint8_t defaultSnap_;
-    bool defaultValid_;
+    const uint8_t defaultSnap_;
     bool secondary_[manager_limits::kSnapGroupCount];
     size_t activeGroup_;
     uint8_t value_;
@@ -79,8 +77,8 @@ public:
     /** @brief Message sent when entering preset mode. */
     const MidiMessage &presetModeMessage() const;
 
-    /** @brief Apply PresetUp or PresetDown. @return None or InvalidAction. */
-    ConfigError executeAction(ControlAction action);
+    /** @brief Apply PresetUp or PresetDown. @return false on success, true for any other action. */
+    bool executeAction(ControlAction action);
 
     /** @brief Message for the latest action. */
     const MidiMessage &message() const;
@@ -113,9 +111,9 @@ public:
 
     /**
      * @brief Advance the state machine.
-     * @return None or InvalidAction (not a looper action; state is unchanged).
+     * @return false on success, true if not a looper action (state is unchanged).
      */
-    ConfigError executeAction(ControlAction action);
+    bool executeAction(ControlAction action);
 
     /** @brief Message for the latest action. */
     const MidiMessage &message() const;
@@ -146,9 +144,9 @@ public:
 
     /**
      * @brief Toggle a stomp.
-     * @return None or InvalidAction (not a stomp action; state is unchanged).
+     * @return false on success, true if not a stomp action (state is unchanged).
      */
-    ConfigError executeAction(ControlAction action);
+    bool executeAction(ControlAction action);
 
     /** @brief On or off message for the most recently toggled stomp. */
     const MidiMessage &message() const;
@@ -170,7 +168,7 @@ public:
     /**
      * @param midiMap Supplies the default channel.
      * @param parameters Array owned by the caller. Values are updated in place.
-     * @param parameterCount Number of entries in @p parameters.
+     * @param parameterCount Number of entries in @p parameters, at least 1.
      */
     ValueManager(const MidiMap &midiMap, ValueParameter *parameters, size_t parameterCount);
 
@@ -182,23 +180,17 @@ public:
     }
 
     /**
-     * @brief Validate the parameters.
-     * @return None, ValueUnconfigured (empty) or ValueRange (bad CC, channel, range or step).
-     */
-    ConfigError begin();
-
-    /**
      * @brief Select the next parameter, or step the selected value.
      *
      * Encoder steps within 40 ms of the previous step are multiplied by 4, within 80 ms by 2.
-     * @return None, InvalidAction (not a value action) or ValueUnconfigured (begin() not successful).
+     * @return false on success, true if not a value action.
      */
-    ConfigError executeAction(ControlAction action);
+    bool executeAction(ControlAction action);
 
-    /** @brief The selected parameter. Valid only after a successful begin(). */
+    /** @brief The selected parameter. */
     const ValueParameter &current() const;
 
-    /** @brief Control change for the selected parameter, or an invalid message before begin(). */
+    /** @brief Control change for the selected parameter. */
     MidiMessage message() const;
 
 private:
@@ -206,7 +198,6 @@ private:
     ValueParameter *parameters_;
     size_t parameterCount_;
     size_t index_;
-    bool ready_;
     bool hasStepped_;
     uint32_t lastStepMilliseconds_;
 };
