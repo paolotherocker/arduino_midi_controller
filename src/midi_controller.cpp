@@ -8,6 +8,9 @@ namespace
 {
     constexpr uint32_t kMessageIntervalMilliseconds = 8;
     constexpr uint32_t kOutputSyncDelayMilliseconds = 500;
+    constexpr uint32_t kFrameRateHertz = 60;
+    constexpr uint32_t kMicrosecondsPerSecond = 1000000;
+    constexpr uint32_t kFrameIntervalMicroseconds = kMicrosecondsPerSecond / kFrameRateHertz;
 
     bool inRange(uint8_t value, uint8_t first, uint8_t last)
     {
@@ -50,6 +53,14 @@ namespace
                        static_cast<uint8_t>(LedMode::Stomp4));
     }
 
+    bool isSameController(const MidiMessage &first, const MidiMessage &second)
+    {
+        return first.type() == MidiMessageType::ControlChange &&
+               second.type() == MidiMessageType::ControlChange &&
+               first.channel() == second.channel() &&
+               first.firstData() == second.firstData();
+    }
+
     static_assert(static_cast<uint8_t>(ControlAction::LooperClear) -
                           static_cast<uint8_t>(ControlAction::LooperRecordOverdub) ==
                       3,
@@ -77,7 +88,11 @@ MidiController::MidiController(const MidiControllerConfig &config)
       outputReadyMilliseconds_(0),
       halted_(false),
       lastSendFailed_(false),
-      lastDisplayFailed_(false)
+      lastDisplayFailed_(false),
+      lastMessageDropped_(false),
+      pendingReadout_{},
+      hasPendingReadout_(false),
+      lastFrameMicroseconds_(0)
 {
 }
 
@@ -111,6 +126,11 @@ bool MidiController::lastDisplayFailed() const
     return lastDisplayFailed_;
 }
 
+bool MidiController::lastMessageDropped() const
+{
+    return lastMessageDropped_;
+}
+
 void MidiController::halt()
 {
     halted_ = true;
@@ -120,25 +140,66 @@ void MidiController::halt()
     config_.display.showError(kHaltDisplayCode);
 }
 
-bool MidiController::enqueue(const MidiMessage &message)
+bool MidiController::coalesce(const MidiMessage &message)
 {
-    if (queueCount_ >= kMessageQueueCapacity)
+    for (size_t offset = 0; offset < queueCount_; ++offset)
     {
-        return false;
+        MidiMessage &queued = queue_[(queueHead_ + offset) % kMessageQueueCapacity];
+        if (isSameController(queued, message))
+        {
+            queued = message;
+            return true;
+        }
     }
-    const size_t tail = (queueHead_ + queueCount_) % kMessageQueueCapacity;
-    queue_[tail] = message;
-    ++queueCount_;
-    return true;
+    return false;
 }
 
-bool MidiController::queueSnap()
+void MidiController::removeQueued(size_t offset)
 {
-    if (config_.sendModeMessage && !enqueue(snap_.snapModeMessage()))
+    for (size_t index = offset; index + 1 < queueCount_; ++index)
     {
-        return false;
+        queue_[(queueHead_ + index) % kMessageQueueCapacity] =
+            queue_[(queueHead_ + index + 1) % kMessageQueueCapacity];
     }
-    return enqueue(snap_.message());
+    --queueCount_;
+}
+
+void MidiController::dropOldest()
+{
+    size_t victim = 0;
+    for (size_t offset = 0; offset < queueCount_; ++offset)
+    {
+        if (queue_[(queueHead_ + offset) % kMessageQueueCapacity].type() == MidiMessageType::ControlChange)
+        {
+            victim = offset;
+            break;
+        }
+    }
+    removeQueued(victim);
+    lastMessageDropped_ = true;
+}
+
+void MidiController::enqueue(const MidiMessage &message)
+{
+    if (coalesce(message))
+    {
+        return;
+    }
+    if (queueCount_ >= kMessageQueueCapacity)
+    {
+        dropOldest();
+    }
+    queue_[(queueHead_ + queueCount_) % kMessageQueueCapacity] = message;
+    ++queueCount_;
+}
+
+void MidiController::queueSnap()
+{
+    if (config_.sendModeMessage)
+    {
+        enqueue(snap_.snapModeMessage());
+    }
+    enqueue(snap_.message());
 }
 
 // Returns true if the action was applied and its messages were queued.
@@ -146,7 +207,12 @@ bool MidiController::handleAction(ControlAction action)
 {
     if (isSnapAction(action))
     {
-        return snap_.executeAction(action) && queueSnap();
+        if (!snap_.executeAction(action))
+        {
+            return false;
+        }
+        queueSnap();
+        return true;
     }
     if (action == ControlAction::PresetUp || action == ControlAction::PresetDown)
     {
@@ -154,21 +220,37 @@ bool MidiController::handleAction(ControlAction action)
         {
             return false;
         }
-        const bool presetQueued = enqueue(preset_.message());
+        enqueue(preset_.message());
         snap_.reset();
-        return presetQueued && enqueue(snap_.message());
+        enqueue(snap_.message());
+        return true;
     }
     if (isLooperAction(action))
     {
-        return looper_.executeAction(action) && enqueue(looper_.message());
+        if (!looper_.executeAction(action))
+        {
+            return false;
+        }
+        enqueue(looper_.message());
+        return true;
     }
     if (isStompAction(action))
     {
-        return stomp_.executeAction(action) && enqueue(stomp_.message());
+        if (!stomp_.executeAction(action))
+        {
+            return false;
+        }
+        enqueue(stomp_.message());
+        return true;
     }
     if (isValueAction(action))
     {
-        return value_.executeAction(action) && enqueue(value_.message());
+        if (!value_.executeAction(action))
+        {
+            return false;
+        }
+        enqueue(value_.message());
+        return true;
     }
     return true;
 }
@@ -207,6 +289,24 @@ void MidiController::refreshLeds()
     }
 }
 
+void MidiController::renderFrame(uint32_t nowMilliseconds)
+{
+    const uint32_t nowMicroseconds = micros();
+    if (static_cast<uint32_t>(nowMicroseconds - lastFrameMicroseconds_) < kFrameIntervalMicroseconds)
+    {
+        return;
+    }
+    lastFrameMicroseconds_ = nowMicroseconds;
+
+    // A value touched between frames is held until the next frame so it is not lost.
+    const ValueReadout *touchedValue = hasPendingReadout_ ? &pendingReadout_ : nullptr;
+    lastDisplayFailed_ = !config_.display.refresh(preset_.value(), snap_.value(), touchedValue, nowMilliseconds);
+    hasPendingReadout_ = false;
+
+    config_.pixels.update();
+    config_.pixels.write();
+}
+
 void MidiController::syncOutputState(uint32_t nowMilliseconds)
 {
     const bool isReady = config_.output.isReady();
@@ -225,10 +325,7 @@ void MidiController::syncOutputState(uint32_t nowMilliseconds)
         static_cast<uint32_t>(nowMilliseconds - outputReadyMilliseconds_) >= kOutputSyncDelayMilliseconds)
     {
         snapSyncPending_ = false;
-        if (!queueSnap())
-        {
-            halt();
-        }
+        queueSnap();
     }
 }
 
@@ -241,14 +338,11 @@ void MidiController::sendNextMessage(uint32_t nowMilliseconds)
     }
     lastSendMilliseconds_ = nowMilliseconds;
 
-    // Messages are discarded while the host is absent so the queue cannot overflow.
+    // The message leaves the queue whether or not it was sent. A rejected message is not
+    // retried, and messages are discarded while the host is absent.
     if (config_.output.isReady())
     {
         lastSendFailed_ = !config_.output.send(queue_[queueHead_]);
-        if (lastSendFailed_)
-        {
-            return;
-        }
     }
     queueHead_ = (queueHead_ + 1) % kMessageQueueCapacity;
     --queueCount_;
@@ -260,16 +354,11 @@ void MidiController::update()
     {
         return;
     }
+    lastMessageDropped_ = false;
     const uint32_t now = millis();
     config_.output.update();
     syncOutputState(now);
-    if (halted_)
-    {
-        return;
-    }
 
-    ValueReadout readout{};
-    const ValueReadout *touchedValue = nullptr;
     for (size_t index = 0; index < config_.controlCount; ++index)
     {
         const ControlAction action = config_.controls[index]->update();
@@ -285,15 +374,13 @@ void MidiController::update()
         if (isValueAction(action))
         {
             const ValueParameter &parameter = value_.current();
-            readout.label = parameter.label;
-            readout.value = parameter.value;
-            touchedValue = &readout;
+            pendingReadout_.label = parameter.label;
+            pendingReadout_.value = parameter.value;
+            hasPendingReadout_ = true;
         }
     }
 
     refreshLeds();
-    lastDisplayFailed_ = !config_.display.refresh(preset_.value(), snap_.value(), touchedValue, now);
-    config_.pixels.update();
-    config_.pixels.write();
+    renderFrame(now);
     sendNextMessage(now);
 }

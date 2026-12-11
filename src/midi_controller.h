@@ -44,16 +44,23 @@ struct MidiControllerConfig
  *
  * Non-blocking, heap-free, not interrupt-safe. Call begin() once after the output, strip,
  * display and controls have been started, then update() every loop() iteration. The current
- * snap is queued once the output has been ready for 500 ms. Messages are sent at most one
- * per 8 ms from a 32-entry queue.
+ * snap is queued once the output has been ready for 500 ms.
  *
- * If the message queue overflows or an action is rejected by its manager, the strip is
- * blanked, the display shows "E001" and the controller halts: update() does nothing.
+ * Messages are sent at most one per 8 ms from a 32-entry queue. A message the transport
+ * rejects is dropped at once and reported by lastSendFailed(). When a control change is
+ * queued, a pending control change for the same channel and controller is overwritten. When
+ * the queue is full, the oldest queued control change is dropped, or failing that the oldest
+ * message. A drop is reported by lastMessageDropped().
+ *
+ * The display and the LED strip are refreshed together at 60 Hz, on every frame.
+ *
+ * If an action is rejected by its manager, the strip is blanked, the display shows "E001"
+ * and the controller halts: update() does nothing.
  */
 class MidiController
 {
 public:
-    /** @brief Number of queued messages that halts the controller when exceeded. */
+    /** @brief Number of messages the queue can hold. */
     static constexpr size_t kMessageQueueCapacity = 32;
 
     /** @brief Code shown on the display when the controller halts. */
@@ -78,19 +85,26 @@ public:
     /** @brief True once the controller has halted. */
     bool error() const;
 
-    /** @brief True if the latest transport send attempt failed. */
+    /** @brief True if the latest transport send attempt failed. The message was dropped. */
     bool lastSendFailed() const;
 
     /** @brief True if the latest display refresh failed. */
     bool lastDisplayFailed() const;
 
+    /** @brief True if the latest update() dropped a queued message to make room. */
+    bool lastMessageDropped() const;
+
 private:
     void halt();
 
-    bool enqueue(const MidiMessage &message);
-    bool queueSnap();
+    void enqueue(const MidiMessage &message);
+    bool coalesce(const MidiMessage &message);
+    void dropOldest();
+    void removeQueued(size_t offset);
+    void queueSnap();
     bool handleAction(ControlAction action);
     void refreshLeds();
+    void renderFrame(uint32_t nowMilliseconds);
     void syncOutputState(uint32_t nowMilliseconds);
     void sendNextMessage(uint32_t nowMilliseconds);
     const NeoPixelPattern *patternFor(LedMode ledMode) const;
@@ -115,4 +129,9 @@ private:
     bool halted_;
     bool lastSendFailed_;
     bool lastDisplayFailed_;
+    bool lastMessageDropped_;
+
+    ValueReadout pendingReadout_;
+    bool hasPendingReadout_;
+    uint32_t lastFrameMicroseconds_;
 };
