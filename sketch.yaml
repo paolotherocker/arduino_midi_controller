@@ -10,7 +10,7 @@ profiles:
       - TM1637 (1.2.0)
 
   esp32s3:
-    fqbn: esp32:esp32:esp32s3:USBMode=default
+    fqbn: esp32:esp32:esp32s3:USBMode=default,CDCOnBoot=cdc
     platforms:
       - platform: esp32:esp32 (4.0.0)
         platform_index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
