@@ -46,14 +46,14 @@ namespace config
 
     /** @brief LED mode of each strip, in chain order. */
     constexpr LedMode kLedModes[kStripCount] = {
-        LedMode::Snap1And2,
-        LedMode::Snap3And4,
+        LedMode::Snap5And6,
+        LedMode::Snap7And8,
     };
 
     /** @brief Actions of each control button as {pressed, short release, long press}. */
     constexpr ControlButtonActions kControlButtonActions[kControlButtonCount] = {
-        {ControlAction::None, ControlAction::Snap1And2, ControlAction::None},
-        {ControlAction::None, ControlAction::Snap3And4, ControlAction::None},
+        {ControlAction::None, ControlAction::Snap5And6, ControlAction::None},
+        {ControlAction::None, ControlAction::Snap7And8, ControlAction::None},
     };
 
     // Behaviour
@@ -68,8 +68,8 @@ namespace config
     /** @brief Colours used by kPatternMap. */
     namespace pattern_style
     {
-        constexpr CRGB kBlue = CRGB(0, 0, 60);
-        constexpr CRGB kPurple = CRGB(20, 0, 40);
+        constexpr CRGB kBlue = CRGB(0, 0, 120);
+        constexpr CRGB kPurple = CRGB(40, 0, 80);
     } // namespace pattern_style
 
     /** @brief LED pattern map, evaluated at compile time. Unlisted patterns are off. */
@@ -83,6 +83,10 @@ namespace config
         map.snapActive[1] = NeoPixelPattern::solid(kPurple);
         map.snapActive[2] = NeoPixelPattern::solid(kBlue);
         map.snapActive[3] = NeoPixelPattern::solid(kPurple);
+        map.snapActive[4] = NeoPixelPattern::solid(kBlue);
+        map.snapActive[5] = NeoPixelPattern::solid(kPurple);
+        map.snapActive[6] = NeoPixelPattern::solid(kBlue);
+        map.snapActive[7] = NeoPixelPattern::solid(kPurple);
         return map;
     }();
 
