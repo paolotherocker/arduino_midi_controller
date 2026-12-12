@@ -17,8 +17,11 @@ arduino-cli config dump
 ```
 arduino-cli config add board_manager.additional_urls \
   https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+arduino-cli config add board_manager.additional_urls \
+  https://espressif.github.io/arduino-esp32/package_esp32_index.json
 arduino-cli core update-index
 arduino-cli core install rp2040:rp2040
+arduino-cli core install esp32:esp32
 ```
 
 ### Install libraries
@@ -36,6 +39,13 @@ Or select a profile explicitly. List of available profiles in `sketch.yaml`.
 ```
 arduino-cli compile -e --profile pico_tinyusb
 ```
+
+### ESP32-S3
+The `esp32s3` profile builds the two-footswitch configuration in `src/config_esp32s3.h`. The configuration is chosen automatically from the core being built.
+```
+arduino-cli compile -e --profile esp32s3
+```
+Footswitches on GPIO 1 and 2, NeoPixel data on GPIO 7. The board must use the USB-OTG (TinyUSB) mode, set by the profile FQBN.
 
 ### Upload
 Hold BOOTSEL while connecting the Pico, then copy the exported `.uf2` file to the `RPI-RP2` drive. Alternatively, upload from the CLI:

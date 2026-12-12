@@ -2,16 +2,20 @@
  * @file config.h
  * @brief Selects the board and validates its settings at compile time.
  *
- * Include exactly one board header below. Every board header defines the same names in
- * namespace config (see config_pico.h for the full list). Optional hardware is switched off
- * with kHasDisplay and kHasEncoder.
+ * Exactly one board header is included, chosen by the target core. Every board header
+ * defines the same names in namespace config (see config_pico.h for the full list). Optional
+ * hardware is switched off with kHasDisplay and kHasEncoder.
  */
 #pragma once
 
 #include "config_common.h"
 
-// Select the board by changing this include.
+// The board is selected from the core being built. Add a branch for each new board header.
+#if defined(ARDUINO_ARCH_ESP32)
+#include "config_esp32s3.h"
+#else
 #include "config_pico.h"
+#endif
 
 namespace config
 {
