@@ -68,8 +68,10 @@ namespace config
     /** @brief Colours used by kPatternMap. */
     namespace pattern_style
     {
-        constexpr CRGB kBlue = CRGB(0, 0, 120);
-        constexpr CRGB kPurple = CRGB(40, 0, 80);
+        constexpr auto kSnapPattern1 =
+            NeoPixelPattern::pulse(CRGB(0, 0, 120), CRGB(0, 20, 100), 3000); // Pulsing Blue
+        constexpr auto kSnapPattern2 =
+            NeoPixelPattern::pulse(CRGB(40, 0, 80), CRGB(60, 0, 60), 3000); // Pulsing Purple
     } // namespace pattern_style
 
     /** @brief LED pattern map, evaluated at compile time. Unlisted patterns are off. */
@@ -79,14 +81,14 @@ namespace config
         PatternMap map;
 
         // Snaps 1 and 3 are blue, snaps 2 and 4 are purple. Snaps 5 to 8 are not selectable.
-        map.snapActive[0] = NeoPixelPattern::solid(kBlue);
-        map.snapActive[1] = NeoPixelPattern::solid(kPurple);
-        map.snapActive[2] = NeoPixelPattern::solid(kBlue);
-        map.snapActive[3] = NeoPixelPattern::solid(kPurple);
-        map.snapActive[4] = NeoPixelPattern::solid(kBlue);
-        map.snapActive[5] = NeoPixelPattern::solid(kPurple);
-        map.snapActive[6] = NeoPixelPattern::solid(kBlue);
-        map.snapActive[7] = NeoPixelPattern::solid(kPurple);
+        map.snapActive[0] = kSnapPattern1;
+        map.snapActive[1] = kSnapPattern2;
+        map.snapActive[2] = kSnapPattern1;
+        map.snapActive[3] = kSnapPattern2;
+        map.snapActive[4] = kSnapPattern1;
+        map.snapActive[5] = kSnapPattern2;
+        map.snapActive[6] = kSnapPattern1;
+        map.snapActive[7] = kSnapPattern2;
         return map;
     }();
 
