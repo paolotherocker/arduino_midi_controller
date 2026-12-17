@@ -61,7 +61,7 @@ namespace config
     constexpr uint8_t kDisplayBrightness = 0;           ///< Unused without a display.
     constexpr uint32_t kDisplayHangMilliseconds = 500;  ///< Unused without a display.
     constexpr bool kSendModeMessage = false;            ///< Send the snap mode message before each snap.
-    constexpr uint8_t kDefaultSnap = 1;                 ///< 1 to 8.
+    constexpr uint8_t kDefaultSnap = 5;                 ///< 1 to 8.
     constexpr uint8_t kPresetCount = 8;                 ///< 1 to 99. Unused without preset buttons.
     constexpr size_t kValueParameterCount = 0;          ///< Encoder value targets. 0 when no encoder.
 

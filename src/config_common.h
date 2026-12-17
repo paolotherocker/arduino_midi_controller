@@ -23,13 +23,6 @@ namespace config
     constexpr uint8_t kMidiChannel = 0;
 
     /** @brief Controller numbers used by the map. */
-    constexpr uint8_t kSnapCC = 24;
-    constexpr uint8_t kPresetCC = 20;
-    constexpr uint8_t kLooperCC = 25;
-    constexpr uint8_t kStomp1CC = 26;
-    constexpr uint8_t kStomp2CC = 27;
-    constexpr uint8_t kStomp3CC = 28;
-    constexpr uint8_t kStomp4CC = 29;
 
     /** @brief MIDI message map, evaluated at compile time. */
     inline constexpr MidiMap kMidiMap = []() constexpr
@@ -43,36 +36,36 @@ namespace config
 
         map.channel = kMidiChannel;
 
-        map.snap[0] = controlChange(kSnapCC, 1);
-        map.snap[1] = controlChange(kSnapCC, 2);
-        map.snap[2] = controlChange(kSnapCC, 3);
-        map.snap[3] = controlChange(kSnapCC, 4);
-        map.snap[4] = controlChange(kSnapCC, 5);
-        map.snap[5] = controlChange(kSnapCC, 6);
-        map.snap[6] = controlChange(kSnapCC, 7);
-        map.snap[7] = controlChange(kSnapCC, 8);
-        map.snapMode = controlChange(kSnapCC, 0);
+        map.snapMode = controlChange(20, 1);
+        map.snap[0] = controlChange(21, 1);
+        map.snap[1] = controlChange(22, 1);
+        map.snap[2] = controlChange(23, 1);
+        map.snap[3] = controlChange(24, 1);
+        map.snap[4] = controlChange(25, 1);
+        map.snap[5] = controlChange(26, 1);
+        map.snap[6] = controlChange(27, 1);
+        map.snap[7] = controlChange(28, 1);
 
-        map.presetUp = controlChange(kPresetCC, 1);
-        map.presetDown = controlChange(kPresetCC, 2);
-        map.presetMode = controlChange(kPresetCC, 0);
+        map.presetMode = controlChange(20, 1);
+        map.presetUp = controlChange(30, 1);
+        map.presetDown = controlChange(31, 1);
 
-        map.looperRecordOverdub = controlChange(kLooperCC, 1);
-        map.looperStopPlay = controlChange(kLooperCC, 2);
-        map.looperClear = controlChange(kLooperCC, 3);
-        map.looperUndo = controlChange(kLooperCC, 4);
+        map.looperRecordOverdub = controlChange(85, 1);
+        map.looperStopPlay = controlChange(86, 1);
+        map.looperClear = controlChange(87, 1);
+        map.looperUndo = controlChange(88, 1);
 
         uint8_t stompOn = 127;
-        uint8_t stompOff = 0;
+        uint8_t stompOff = 1;
 
-        map.stompOn[0] = controlChange(kStomp1CC, stompOn);
-        map.stompOn[1] = controlChange(kStomp2CC, stompOn);
-        map.stompOn[2] = controlChange(kStomp3CC, stompOn);
-        map.stompOn[3] = controlChange(kStomp4CC, stompOn);
-        map.stompOff[0] = controlChange(kStomp1CC, stompOff);
-        map.stompOff[1] = controlChange(kStomp2CC, stompOff);
-        map.stompOff[2] = controlChange(kStomp3CC, stompOff);
-        map.stompOff[3] = controlChange(kStomp4CC, stompOff);
+        map.stompOn[0] = controlChange(111, stompOn);
+        map.stompOff[0] = controlChange(111, stompOff);
+        map.stompOn[1] = controlChange(112, stompOn);
+        map.stompOff[1] = controlChange(112, stompOff);
+        map.stompOn[2] = controlChange(113, stompOn);
+        map.stompOff[2] = controlChange(113, stompOff);
+        map.stompOn[3] = controlChange(114, stompOn);
+        map.stompOff[3] = controlChange(114, stompOff);
 
         return map;
     }();
