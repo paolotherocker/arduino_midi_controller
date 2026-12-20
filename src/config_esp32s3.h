@@ -1,16 +1,20 @@
 /**
  * @file config_esp32s3.h
- * @brief Board configuration for the ESP32-S3: two footswitches and two single
- *        NeoPixels. No display, encoder or preset buttons.
+ * @brief Board configuration for the ESP32-S3: two footswitches, a pairing
+ *        button and two single NeoPixels. No display, encoder or preset buttons.
  *
  * Header only. Pin numbers are GPIO numbers (arduino-esp32 core). Selected from config.h.
  * The MIDI message map, kMidiChannel and kNoPin come from config_common.h.
- * See config_pico.h for the list of names a board header must define. kBluetoothName is used
- * only when kHasBluetooth is true. USB and Bluetooth can be used together.
+ * See config_pico.h for the list of names a board header must define. kBluetoothName and
+ * kBluetoothPairingWindowMilliseconds are used only when kHasBluetooth is true. USB and Bluetooth can be used together.
  *
  * Footswitch 1 selects snap 1 or 2 and footswitch 2 selects snap 3 or 4, as on the Pico.
  * Each footswitch has one LED that shows blue for the first snap of its pair and purple for
  * the second.
+ *
+ * Holding the button on pin 5 opens the Bluetooth pairing window. While it is open both LEDs
+ * flash cyan. New hosts can only bond during the window, which closes after the configured time
+ * or at the next other control action.
  */
 #pragma once
 
@@ -25,9 +29,10 @@ namespace config
 {
     constexpr const char *kProductName = "ESP32-S3 Midi Controller"; ///< USB product string.
 
-    constexpr bool kHasUsb = true;       ///< Send and receive over USB MIDI.
-    constexpr bool kHasBluetooth = true; ///< Send and receive over Bluetooth MIDI.
+    constexpr bool kHasUsb = true;                                     ///< Send and receive over USB MIDI.
+    constexpr bool kHasBluetooth = true;                               ///< Send and receive over Bluetooth MIDI.
     constexpr const char *kBluetoothName = "ESP32-S3 Midi Controller"; ///< Name shown to Bluetooth hosts.
+    constexpr uint32_t kBluetoothPairingWindowMilliseconds = 30000;    ///< How long a pairing press lets new hosts bond.
 
     // Optional hardware
     constexpr bool kHasDisplay = false; ///< No display fitted.
@@ -42,8 +47,8 @@ namespace config
     constexpr uint8_t kEncoderDataPin = kNoPin;
     constexpr uint8_t kEncoderSwitchPin = kNoPin;
 
-    constexpr size_t kControlButtonCount = 2;
-    constexpr uint8_t kControlButtonPins[kControlButtonCount] = {1, 2}; ///< Active low.
+    constexpr size_t kControlButtonCount = 3;
+    constexpr uint8_t kControlButtonPins[kControlButtonCount] = {1, 2, 5}; ///< Active low.
 
     // LEDs
     constexpr size_t kStripLength = 1; ///< Pixels per strip.
@@ -59,6 +64,7 @@ namespace config
     constexpr ControlButtonActions kControlButtonActions[kControlButtonCount] = {
         {ControlAction::None, ControlAction::Snap5And6, ControlAction::None},
         {ControlAction::None, ControlAction::Snap7And8, ControlAction::None},
+        {ControlAction::None, ControlAction::None, ControlAction::BluetoothPairing}, // Hold to pair.
     };
 
     // Behaviour
@@ -94,6 +100,7 @@ namespace config
         map.snapActive[5] = kSnapPattern2;
         map.snapActive[6] = kSnapPattern1;
         map.snapActive[7] = kSnapPattern2;
+        map.bluetoothPairing = NeoPixelPattern::pulse(CRGB(0, 80, 80), CRGB(0, 0, 0), 300); // Flashing cyan
         return map;
     }();
 

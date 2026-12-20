@@ -201,6 +201,18 @@ void MidiController::queueSnap()
 // Returns true if the action was applied and its messages were queued.
 bool MidiController::handleAction(ControlAction action)
 {
+    // Any other action ends pairing, so the window never stays open while the controller is played.
+    if (config_.pairing != nullptr)
+    {
+        if (action == ControlAction::BluetoothPairing)
+        {
+            config_.pairing->startPairing();
+        }
+        else
+        {
+            config_.pairing->stopPairing();
+        }
+    }
     if (isSnapAction(action))
     {
         if (!snap_.executeAction(action))
@@ -271,9 +283,11 @@ const NeoPixelPattern *MidiController::patternFor(LedMode ledMode) const
 void MidiController::refreshLeds()
 {
     // Re-applying an unchanged pattern would restart its animation clock.
+    const bool isPairing = config_.pairing != nullptr && config_.pairing->isPairing();
     for (size_t index = 0; index < config_.ledModeCount; ++index)
     {
-        const NeoPixelPattern *pattern = patternFor(config_.ledModes[index]);
+        const NeoPixelPattern *pattern =
+            isPairing ? &config_.patternMap.bluetoothPairing : patternFor(config_.ledModes[index]);
         if (pattern == nullptr || pattern == appliedPatterns_[index])
         {
             continue;

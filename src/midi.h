@@ -348,6 +348,22 @@ public:
     virtual bool receive(MidiMessage &message) = 0;
 };
 
+/** @brief Optional capability of a transport that only accepts new hosts on request. */
+class MidiPairing
+{
+public:
+    virtual ~MidiPairing() = default;
+
+    /** @brief Opens, or restarts, the window in which new hosts may pair. Non-blocking. */
+    virtual void startPairing() = 0;
+
+    /** @brief Closes the pairing window at once. No effect if it is closed. */
+    virtual void stopPairing() = 0;
+
+    /** @return True while the pairing window is open. */
+    virtual bool isPairing() const = 0;
+};
+
 /**
  * @brief Presents several devices as one: sends to every ready device and reads from all.
  *
@@ -457,12 +473,22 @@ private:
  * characteristic. Pairing is Just Works with bonding, and the MIDI characteristic requires
  * an encrypted link, so the host starts pairing when it first connects. Advertising restarts
  * after every disconnect.
+ *
+ * New hosts can bond only while the pairing window is open (see startPairing()). A host that
+ * pairs outside the window is disconnected and its bond is deleted. Bonded hosts reconnect
+ * at any time. The controller stays visible to scanners at all times.
  */
-class MidiBluetooth final : public MidiDevice, private NimBLEServerCallbacks, private NimBLECharacteristicCallbacks
+class MidiBluetooth final : public MidiDevice,
+                           public MidiPairing,
+                           private NimBLEServerCallbacks,
+                           private NimBLECharacteristicCallbacks
 {
 public:
-    /** @param deviceName Name shown to hosts. Must remain valid for the life of the program. */
-    explicit MidiBluetooth(const char *deviceName);
+    /**
+     * @param deviceName Name shown to hosts. Must remain valid for the life of the program.
+     * @param pairingWindowMilliseconds How long the pairing window stays open, in ms. Must be above 0.
+     */
+    explicit MidiBluetooth(const char *deviceName, uint32_t pairingWindowMilliseconds = 60000);
 
     MidiBluetooth(const MidiBluetooth &) = delete;
     MidiBluetooth &operator=(const MidiBluetooth &) = delete;
@@ -488,6 +514,14 @@ public:
      */
     bool receive(MidiMessage &message) override;
 
+    /** @brief Opens the pairing window for the configured time. Calling again restarts it. */
+    void startPairing() override;
+
+    void stopPairing() override;
+
+    /** @return True until the pairing window has run out or stopPairing() is called. */
+    bool isPairing() const override;
+
     /**
      * @brief Deletes every stored bond. Hosts must then pair again.
      * @return true on success, false if the stack is not started or deletion failed.
@@ -500,13 +534,19 @@ private:
     void onConnect(NimBLEServer *server, NimBLEConnInfo &connInfo) override;
     void onDisconnect(NimBLEServer *server, NimBLEConnInfo &connInfo, int reason) override;
     void onSubscribe(NimBLECharacteristic *characteristic, NimBLEConnInfo &connInfo, uint16_t subscription) override;
+    void onAuthenticationComplete(NimBLEConnInfo &connInfo) override;
     void onWrite(NimBLECharacteristic *characteristic, NimBLEConnInfo &connInfo) override;
 
     void decodePacket(const uint8_t *packet, size_t length);
     void enqueueReceived(const MidiMessage &message);
 
     const char *deviceName_;
+    uint32_t pairingWindowMilliseconds_;
+    NimBLEServer *server_ = nullptr;
     NimBLECharacteristic *characteristic_ = nullptr;
+    int bondCountAtConnect_ = 0;                     ///< Bluetooth task only.
+    std::atomic<uint32_t> pairingStartMilliseconds_{0};
+    std::atomic<bool> pairingRequested_{false};
     MidiParser parser_;                                ///< Used on the Bluetooth task only.
     MidiMessage receiveQueue_[kReceiveQueueCapacity]; ///< Single producer, single consumer ring.
     std::atomic<uint8_t> receiveHead_{0};              ///< Next write index, owned by the Bluetooth task.

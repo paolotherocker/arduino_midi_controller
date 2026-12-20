@@ -31,7 +31,8 @@ enum class ControlAction : uint8_t
     Stomp1,
     Stomp2,
     Stomp3,
-    Stomp4
+    Stomp4,
+    BluetoothPairing ///< Opens the Bluetooth pairing window.
 };
 
 /** @brief Display mode for a NeoPixel group. */

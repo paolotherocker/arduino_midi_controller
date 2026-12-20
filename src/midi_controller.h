@@ -37,6 +37,7 @@ struct MidiControllerConfig
     uint8_t presetCount = 8;                   ///< Number of presets.
     uint8_t defaultSnap = 1;                   ///< Snap (1 to 8) at start-up and after each preset change.
     bool sendModeMessage = false;              ///< Send the snap mode message before each snap message.
+    MidiPairing *pairing = nullptr;            ///< Transport pairing control. Required if any control reports BluetoothPairing.
 };
 
 /**
@@ -54,7 +55,9 @@ struct MidiControllerConfig
  * When the queue is full, the oldest queued control change is dropped, or failing that the
  * oldest message. A drop is reported by lastMessageDropped().
  *
- * The display and the LED strip are refreshed together at 60 Hz, on every frame.
+ * The display and the LED strip are refreshed together at 60 Hz, on every frame. While the
+ * pairing window is open, every LED subset shows PatternMap::bluetoothPairing. Any control
+ * action other than BluetoothPairing closes the window.
  *
  * If an action is rejected by its manager, the strip is blanked, the display shows "E001"
  * and the controller halts: update() does nothing.
