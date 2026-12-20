@@ -13,7 +13,7 @@ Application::Application(std::index_sequence<Indices...>)
       strip_(),
       usb_(config::kProductName),
 #if defined(ARDUINO_ARCH_ESP32)
-      bluetooth_(config::kBluetoothName, config::kBluetoothPairingWindowMilliseconds),
+      bluetooth_(config::kBluetoothName),
 #endif
       midiDevices_{},
       midi_(midiDevices_, kMidiDeviceCount),
@@ -76,17 +76,6 @@ void Application::collectMidiDevices()
 #endif
 }
 
-MidiPairing *Application::selectPairing()
-{
-#if defined(ARDUINO_ARCH_ESP32)
-    if constexpr (config::kHasBluetooth)
-    {
-        return &bluetooth_;
-    }
-#endif
-    return nullptr;
-}
-
 MidiControllerConfig Application::makeControllerConfig()
 {
     return MidiControllerConfig{midi_,
@@ -102,8 +91,7 @@ MidiControllerConfig Application::makeControllerConfig()
                                 config::kValueParameterCount,
                                 config::kPresetCount,
                                 config::kDefaultSnap,
-                                config::kSendModeMessage,
-                                selectPairing()};
+                                config::kSendModeMessage};
 }
 
 bool Application::startStrip()

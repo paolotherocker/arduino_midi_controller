@@ -67,7 +67,6 @@ private:
     StatusDisplay display_;
     NeoPixelStrip<config::kNeoPixelDataPin, config::kStripLength * config::kStripCount> strip_;
     void collectMidiDevices();
-    MidiPairing *selectPairing();
 
     MidiUsb usb_;
 #if defined(ARDUINO_ARCH_ESP32)

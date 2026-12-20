@@ -100,21 +100,6 @@ namespace config
             return false;
         }
 
-        /** @return true if any button reports the action. */
-        template <size_t Count>
-        constexpr bool anyButtonReports(const ControlButtonActions (&actions)[Count], ControlAction action)
-        {
-            for (size_t index = 0; index < Count; ++index)
-            {
-                if (actions[index].actionPressed == action || actions[index].actionShort == action ||
-                    actions[index].actionLong == action)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         /** @brief Pin of every control, strip and display slot. Absent hardware is kNoPin. */
         struct PinList
         {
@@ -207,9 +192,6 @@ static_assert(config::table_check::allDistinct(config::table_check::collectPins(
 static_assert(!config::table_check::anyValueAction(config::kControlButtonActions) ||
                   config::kValueParameterCount > 0,
               "A button value action needs at least one value parameter");
-static_assert(config::kHasBluetooth ||
-                  !config::table_check::anyButtonReports(config::kControlButtonActions, ControlAction::BluetoothPairing),
-              "A Bluetooth pairing action needs kHasBluetooth");
 static_assert(config::kUpdateIntervalMilliseconds <= config::limits::kMaximumUpdateIntervalMilliseconds,
               "Update interval must be at most 100 ms");
 static_assert(config::kValueParameterCount <= config::limits::kMaximumValueParameterCount,
@@ -250,12 +232,5 @@ static_assert(config::kPatternMap.looperOverdubbing.isValid(),
               "Pattern map: invalid looperOverdubbing pattern");
 static_assert(config::kPatternMap.looperStopped.isValid(),
               "Pattern map: invalid looperStopped pattern");
-static_assert(config::kPatternMap.bluetoothPairing.isValid(),
-              "Pattern map: invalid bluetoothPairing pattern");
 static_assert(config::map_check::allValid(config::kPatternMap.stompOn),
               "Pattern map: invalid stompOn pattern");
-
-#if defined(ARDUINO_ARCH_ESP32)
-static_assert(!config::kHasBluetooth || config::kBluetoothPairingWindowMilliseconds > 0,
-              "Bluetooth pairing window must be positive");
-#endif

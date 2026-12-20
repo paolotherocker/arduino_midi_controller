@@ -57,7 +57,6 @@ struct PatternMap
     NeoPixelPattern looperPlaying;
     NeoPixelPattern looperOverdubbing;
     NeoPixelPattern looperStopped;
-    NeoPixelPattern bluetoothPairing; ///< Shown on every subset while the pairing window is open.
     NeoPixelPattern stompOn[manager_limits::kStompCount]; ///< Shown while the stomp is on.
 
     /** @brief Set every pattern to off. */
@@ -69,7 +68,6 @@ struct PatternMap
           looperPlaying(NeoPixelPattern::off()),
           looperOverdubbing(NeoPixelPattern::off()),
           looperStopped(NeoPixelPattern::off()),
-          bluetoothPairing(NeoPixelPattern::off()),
           stompOn{}
     {
         for (size_t index = 0; index < manager_limits::kSnapCount; ++index)

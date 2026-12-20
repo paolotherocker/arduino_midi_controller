@@ -421,10 +421,7 @@ namespace
     constexpr uint16_t kNotifySubscription = 0x01;
 } // namespace
 
-MidiBluetooth::MidiBluetooth(const char *deviceName, uint32_t pairingWindowMilliseconds)
-    : deviceName_(deviceName), pairingWindowMilliseconds_(pairingWindowMilliseconds)
-{
-}
+MidiBluetooth::MidiBluetooth(const char *deviceName) : deviceName_(deviceName) {}
 
 bool MidiBluetooth::begin()
 {
@@ -435,15 +432,15 @@ bool MidiBluetooth::begin()
     // Bonding without MITM protection (Just Works), legacy pairing as used by BLE-MIDI hosts.
     NimBLEDevice::setSecurityAuth(true, false, false);
 
-    server_ = NimBLEDevice::createServer();
-    if (server_ == nullptr)
+    NimBLEServer *server = NimBLEDevice::createServer();
+    if (server == nullptr)
     {
         return false;
     }
-    server_->setCallbacks(this, false);
-    server_->advertiseOnDisconnect(true);
+    server->setCallbacks(this, false);
+    server->advertiseOnDisconnect(true);
 
-    NimBLEService *service = server_->createService(kServiceUuid);
+    NimBLEService *service = server->createService(kServiceUuid);
     if (service == nullptr)
     {
         return false;
@@ -454,7 +451,7 @@ bool MidiBluetooth::begin()
         return false;
     }
     characteristic_->setCallbacks(this);
-    server_->start();
+    server->start();
 
     NimBLEAdvertising *advertising = NimBLEDevice::getAdvertising();
     // The 128-bit service UUID fills the advertisement, so the name goes in the scan response.
@@ -499,23 +496,6 @@ bool MidiBluetooth::receive(MidiMessage &message)
     return true;
 }
 
-void MidiBluetooth::startPairing()
-{
-    pairingStartMilliseconds_.store(millis());
-    pairingRequested_.store(true);
-}
-
-void MidiBluetooth::stopPairing()
-{
-    pairingRequested_.store(false);
-}
-
-bool MidiBluetooth::isPairing() const
-{
-    return pairingRequested_.load() &&
-           static_cast<uint32_t>(millis() - pairingStartMilliseconds_.load()) < pairingWindowMilliseconds_;
-}
-
 bool MidiBluetooth::clearBonds()
 {
     return started_ && NimBLEDevice::deleteAllBonds();
@@ -525,7 +505,6 @@ void MidiBluetooth::onConnect(NimBLEServer *, NimBLEConnInfo &)
 {
     // A new link must not continue a message from the previous one.
     parser_ = MidiParser();
-    bondCountAtConnect_ = NimBLEDevice::getNumBonds();
     connected_.store(true);
 }
 
@@ -535,24 +514,9 @@ void MidiBluetooth::onDisconnect(NimBLEServer *, NimBLEConnInfo &, int)
     subscribed_.store(false);
 }
 
-void MidiBluetooth::onSubscribe(NimBLECharacteristic *, NimBLEConnInfo &connInfo, uint16_t subscription)
+void MidiBluetooth::onSubscribe(NimBLECharacteristic *, NimBLEConnInfo &, uint16_t subscription)
 {
-    // An unencrypted host has not been vetted by onAuthenticationComplete() yet.
-    subscribed_.store(connInfo.isEncrypted() && (subscription & kNotifySubscription) != 0);
-}
-
-void MidiBluetooth::onAuthenticationComplete(NimBLEConnInfo &connInfo)
-{
-    // A known host keeps its bond, so the bond count is unchanged. Anything else is a new host.
-    const bool isNewHost = !connInfo.isBonded() || NimBLEDevice::getNumBonds() > bondCountAtConnect_;
-    if (!isNewHost || isPairing())
-    {
-        return;
-    }
-    // The stack has no hook to refuse a pairing request, so the bond is removed afterwards.
-    subscribed_.store(false);
-    NimBLEDevice::deleteBond(connInfo.getIdAddress());
-    server_->disconnect(connInfo);
+    subscribed_.store((subscription & kNotifySubscription) != 0);
 }
 
 void MidiBluetooth::onWrite(NimBLECharacteristic *characteristic, NimBLEConnInfo &)
