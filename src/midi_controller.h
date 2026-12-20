@@ -23,7 +23,7 @@
  */
 struct MidiControllerConfig
 {
-    MidiOutput &output;                        ///< Transport for queued messages.
+    MidiDevice &device;                        ///< MIDI transport.
     NeoPixelManager &pixels;                   ///< LED strip.
     Display &display;                          ///< Status display.
     const MidiMap &midiMap;                    ///< Messages and default channel. Must be fully valid.
@@ -42,9 +42,9 @@ struct MidiControllerConfig
 /**
  * @brief Generates MIDI from control actions and keeps LEDs and display in step.
  *
- * Non-blocking, heap-free, not interrupt-safe. Call begin() once after the output, strip,
+ * Non-blocking, heap-free, not interrupt-safe. Call begin() once after the device, strip,
  * display and controls have been started, then update() every loop() iteration. The current
- * snap is queued once the output has been ready for 500 ms.
+ * snap is queued once the device has been ready for 500 ms.
  *
  * Messages are sent at most one per 8 ms from a 32-entry queue. A message the transport
  * rejects is dropped at once and reported by lastSendFailed(). When a control change is
@@ -107,7 +107,7 @@ private:
     bool handleAction(ControlAction action);
     void refreshLeds();
     void renderFrame(uint32_t nowMilliseconds);
-    void syncOutputState(uint32_t nowMilliseconds);
+    void syncDeviceState(uint32_t nowMilliseconds);
     void sendNextMessage(uint32_t nowMilliseconds);
     const NeoPixelPattern *patternFor(LedMode ledMode) const;
 
@@ -124,9 +124,9 @@ private:
     size_t queueCount_;
     uint32_t lastSendMilliseconds_;
 
-    bool outputWasReady_;
+    bool deviceWasReady_;
     bool snapSyncPending_;
-    uint32_t outputReadyMilliseconds_;
+    uint32_t deviceReadyMilliseconds_;
 
     bool halted_;
     bool lastSendFailed_;

@@ -1,6 +1,6 @@
 /**
  * @file midi.cpp
- * @brief Implementation of MidiMessage encoding, MidiUart and MidiUsb.
+ * @brief Implementation of MidiMessage encoding, MidiParser, MidiUart and MidiUsb.
  */
 #include "midi.h"
 
@@ -21,6 +21,15 @@ namespace
 
     constexpr uint32_t kUartBaudRate = 31250;
     constexpr size_t kUsbPacketLength = 4;
+
+    constexpr uint8_t kStatusBit = 0x80;
+    constexpr uint8_t kRealtimeStatusMinimum = 0xF8;
+    constexpr uint8_t kSystemStatusMinimum = 0xF0;
+    constexpr uint8_t kStatusNibbleMask = 0xF0;
+    constexpr uint8_t kProgramChangeStatus = 0xC0;
+    constexpr uint8_t kChannelAftertouchStatus = 0xD0;
+    constexpr size_t kOneDataByte = 1;
+    constexpr size_t kTwoDataBytes = 2;
 
     uint8_t statusByte(MidiMessageType type)
     {
@@ -57,7 +66,121 @@ namespace
         }
         return 0;
     }
+
+    MidiMessageType channelType(uint8_t status)
+    {
+        switch (status & kStatusNibbleMask)
+        {
+        case 0x80:
+            return MidiMessageType::NoteOff;
+        case 0x90:
+            return MidiMessageType::NoteOn;
+        case 0xA0:
+            return MidiMessageType::PolyAftertouch;
+        case 0xB0:
+            return MidiMessageType::ControlChange;
+        case kProgramChangeStatus:
+            return MidiMessageType::ProgramChange;
+        case kChannelAftertouchStatus:
+            return MidiMessageType::ChannelAftertouch;
+        case 0xE0:
+            return MidiMessageType::PitchBend;
+        default:
+            return MidiMessageType::None;
+        }
+    }
+
+    MidiMessageType realtimeType(uint8_t status)
+    {
+        switch (status)
+        {
+        case 0xF8:
+            return MidiMessageType::Clock;
+        case 0xFA:
+            return MidiMessageType::Start;
+        case 0xFB:
+            return MidiMessageType::Continue;
+        case 0xFC:
+            return MidiMessageType::Stop;
+        case 0xFE:
+            return MidiMessageType::ActiveSensing;
+        case 0xFF:
+            return MidiMessageType::SystemReset;
+        default:
+            return MidiMessageType::None;
+        }
+    }
+
+    /** Payload bytes in a USB-MIDI packet, by code index number. */
+    size_t usbPayloadLength(uint8_t codeIndex)
+    {
+        switch (codeIndex)
+        {
+        case 0x5:
+        case 0xF:
+            return 1;
+        case 0x2:
+        case 0x6:
+        case 0xC:
+        case 0xD:
+            return 2;
+        case 0x3:
+        case 0x4:
+        case 0x7:
+        case 0x8:
+        case 0x9:
+        case 0xA:
+        case 0xB:
+        case 0xE:
+            return 3;
+        default:
+            return 0;
+        }
+    }
 } // namespace
+
+bool MidiParser::feed(uint8_t byte, MidiMessage &message)
+{
+    if (byte >= kRealtimeStatusMinimum)
+    {
+        // Realtime bytes may appear inside other messages and leave their state untouched.
+        const MidiMessageType type = realtimeType(byte);
+        if (type == MidiMessageType::None)
+        {
+            return false;
+        }
+        message = MidiMessage(type, 0);
+        return true;
+    }
+    if (byte >= kSystemStatusMinimum)
+    {
+        status_ = 0;
+        dataCount_ = 0;
+        return false;
+    }
+    if ((byte & kStatusBit) != 0)
+    {
+        status_ = byte;
+        dataCount_ = 0;
+        return false;
+    }
+    if (status_ == 0)
+    {
+        return false;
+    }
+
+    data_[dataCount_++] = byte;
+    const uint8_t statusNibble = status_ & kStatusNibbleMask;
+    const size_t needed =
+        (statusNibble == kProgramChangeStatus || statusNibble == kChannelAftertouchStatus) ? kOneDataByte : kTwoDataBytes;
+    if (dataCount_ < needed)
+    {
+        return false;
+    }
+    dataCount_ = 0;
+    message = MidiMessage(channelType(status_), status_ & kChannelMask, data_[0], data_[1]);
+    return true;
+}
 
 int16_t MidiMessage::pitchBendValue() const
 {
@@ -149,12 +272,17 @@ bool MidiUart::send(const MidiMessage &message)
     return serialPort_.write(bytes, length) == length;
 }
 
-void MidiUart::update()
+bool MidiUart::receive(MidiMessage &message)
 {
     while (started_ && serialPort_.available() > 0)
     {
-        serialPort_.read();
+        const int received = serialPort_.read();
+        if (received >= 0 && parser_.feed(static_cast<uint8_t>(received), message))
+        {
+            return true;
+        }
     }
+    return false;
 }
 
 MidiUsb::MidiUsb(const char *productName, const char *manufacturerName)
@@ -196,13 +324,19 @@ bool MidiUsb::send(const MidiMessage &message)
     return usbMidi_.writePacket(packet);
 }
 
-void MidiUsb::update()
+bool MidiUsb::receive(MidiMessage &message)
 {
     uint8_t packet[kUsbPacketLength];
-    if (started_)
+    while (started_ && usbMidi_.readPacket(packet))
     {
-        while (usbMidi_.readPacket(packet))
+        const size_t payloadLength = usbPayloadLength(packet[0] & kChannelMask);
+        for (size_t index = 0; index < payloadLength; ++index)
         {
+            if (parser_.feed(packet[index + 1], message))
+            {
+                return true;
+            }
         }
     }
+    return false;
 }

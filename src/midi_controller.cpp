@@ -7,7 +7,7 @@
 namespace
 {
     constexpr uint32_t kMessageIntervalMilliseconds = 8;
-    constexpr uint32_t kOutputSyncDelayMilliseconds = 500;
+    constexpr uint32_t kDeviceSyncDelayMilliseconds = 500;
     constexpr uint32_t kFrameRateHertz = 60;
     constexpr uint32_t kMicrosecondsPerSecond = 1000000;
     constexpr uint32_t kFrameIntervalMicroseconds = kMicrosecondsPerSecond / kFrameRateHertz;
@@ -83,9 +83,9 @@ MidiController::MidiController(const MidiControllerConfig &config)
       queueHead_(0),
       queueCount_(0),
       lastSendMilliseconds_(0),
-      outputWasReady_(false),
+      deviceWasReady_(false),
       snapSyncPending_(false),
-      outputReadyMilliseconds_(0),
+      deviceReadyMilliseconds_(0),
       halted_(false),
       lastSendFailed_(false),
       lastDisplayFailed_(false),
@@ -303,22 +303,22 @@ void MidiController::renderFrame(uint32_t nowMilliseconds)
     config_.pixels.write();
 }
 
-void MidiController::syncOutputState(uint32_t nowMilliseconds)
+void MidiController::syncDeviceState(uint32_t nowMilliseconds)
 {
-    const bool isReady = config_.output.isReady();
-    if (isReady && !outputWasReady_)
+    const bool isReady = config_.device.isReady();
+    if (isReady && !deviceWasReady_)
     {
-        outputReadyMilliseconds_ = nowMilliseconds;
+        deviceReadyMilliseconds_ = nowMilliseconds;
         snapSyncPending_ = true;
     }
     else if (!isReady)
     {
         snapSyncPending_ = false;
     }
-    outputWasReady_ = isReady;
+    deviceWasReady_ = isReady;
 
     if (snapSyncPending_ &&
-        static_cast<uint32_t>(nowMilliseconds - outputReadyMilliseconds_) >= kOutputSyncDelayMilliseconds)
+        static_cast<uint32_t>(nowMilliseconds - deviceReadyMilliseconds_) >= kDeviceSyncDelayMilliseconds)
     {
         snapSyncPending_ = false;
         queueSnap();
@@ -336,9 +336,9 @@ void MidiController::sendNextMessage(uint32_t nowMilliseconds)
 
     // The message leaves the queue whether or not it was sent. A rejected message is not
     // retried, and messages are discarded while the host is absent.
-    if (config_.output.isReady())
+    if (config_.device.isReady())
     {
-        lastSendFailed_ = !config_.output.send(queue_[queueHead_]);
+        lastSendFailed_ = !config_.device.send(queue_[queueHead_]);
     }
     queueHead_ = (queueHead_ + 1) % kMessageQueueCapacity;
     --queueCount_;
@@ -352,8 +352,12 @@ void MidiController::update()
     }
     lastMessageDropped_ = false;
     const uint32_t now = millis();
-    config_.output.update();
-    syncOutputState(now);
+    // Incoming messages are read and discarded until they are handled.
+    MidiMessage discarded;
+    while (config_.device.receive(discarded))
+    {
+    }
+    syncDeviceState(now);
 
     for (size_t index = 0; index < config_.controlCount; ++index)
     {

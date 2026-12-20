@@ -1,14 +1,15 @@
 /**
  * @file midi.h
- * @brief MIDI message value type and transmit interfaces (DIN UART, USB).
+ * @brief MIDI message value type, byte parser and transport interface (DIN UART, USB).
  *
  * Messages are encoded to raw MIDI bytes and written directly to the transport.
+ * Received bytes are parsed into messages with running status.
  * MidiMessage is a literal type: messages can be built and validated at compile time.
  * All transport calls are non-blocking and must be made from loop() only (not interrupt-safe).
- * System exclusive is not supported. No dynamic memory is used.
+ * System exclusive and system common messages are not supported; received ones are skipped. No dynamic memory is used.
  *
- * Adding a transport (for example BLE-MIDI): derive from MidiOutput and write
- * the bytes from MidiMessage::encode() to the transport.
+ * Adding a transport (for example BLE-MIDI): derive from MidiDevice, write
+ * the bytes from MidiMessage::encode() to the transport and feed received bytes to a MidiParser.
  *
  * Libraries: "Adafruit TinyUSB Library" (bundled with arduino-pico).
  */
@@ -280,11 +281,34 @@ private:
     uint8_t secondData_ = 0;
 };
 
-/** @brief Common interface for all MIDI transmit transports. */
-class MidiOutput
+/**
+ * @brief Converts a MIDI byte stream into messages.
+ *
+ * Handles running status and realtime bytes interleaved with other messages. System
+ * exclusive and system common messages are skipped. Heap-free, not interrupt-safe.
+ */
+class MidiParser
 {
 public:
-    virtual ~MidiOutput() = default;
+    /**
+     * @brief Consumes one byte.
+     * @param byte Next byte from the wire.
+     * @param message Set only when this call returns true.
+     * @return true if @p byte completed a valid message, false otherwise.
+     */
+    bool feed(uint8_t byte, MidiMessage &message);
+
+private:
+    uint8_t status_ = 0;
+    uint8_t data_[2] = {};
+    size_t dataCount_ = 0;
+};
+
+/** @brief Common interface for all MIDI transports. Sends and receives without blocking. */
+class MidiDevice
+{
+public:
+    virtual ~MidiDevice() = default;
 
     /**
      * @brief Starts the transport. Call once from setup().
@@ -303,8 +327,15 @@ public:
      */
     virtual bool send(const MidiMessage &message) = 0;
 
-    /** @brief Services the transport. Call regularly from loop(). Discards any received data. */
-    virtual void update() = 0;
+    /**
+     * @brief Reads the next received message without blocking.
+     *
+     * Call regularly from loop(). Unread data stays in the transport buffer, which
+     * overflows if it is not read.
+     * @param message Set only when this call returns true.
+     * @return true if a message was read, false if none is pending or the transport is not started.
+     */
+    virtual bool receive(MidiMessage &message) = 0;
 };
 
 /**
@@ -312,7 +343,7 @@ public:
  * @note Configure the UART pins before begin() using the core's own API
  *       (for example Serial1.setTX() and Serial1.setRX() on RP2040).
  */
-class MidiUart final : public MidiOutput
+class MidiUart final : public MidiDevice
 {
 public:
     /** @param serialPort UART to use. Must outlive this object. */
@@ -325,10 +356,11 @@ public:
     bool begin() override;
     bool isReady() const override;
     bool send(const MidiMessage &message) override;
-    void update() override;
+    bool receive(MidiMessage &message) override;
 
 private:
     HardwareSerial &serialPort_;
+    MidiParser parser_;
     bool started_ = false;
 };
 
@@ -337,7 +369,7 @@ private:
  * @note On RP2040 (arduino-pico) select the TinyUSB USB stack at build time.
  *       Call begin() early in setup(), before the host enumerates the device.
  */
-class MidiUsb final : public MidiOutput
+class MidiUsb final : public MidiDevice
 {
 public:
     /**
@@ -357,11 +389,12 @@ public:
     bool isReady() const override;
 
     bool send(const MidiMessage &message) override;
-    void update() override;
+    bool receive(MidiMessage &message) override;
 
 private:
     const char *productName_;
     const char *manufacturerName_;
     Adafruit_USBD_MIDI usbMidi_;
+    MidiParser parser_;
     bool started_ = false;
 };
