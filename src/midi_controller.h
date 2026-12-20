@@ -56,8 +56,8 @@ struct MidiControllerConfig
  * oldest message. A drop is reported by lastMessageDropped().
  *
  * The display and the LED strip are refreshed together at 60 Hz, on every frame. While the
- * pairing window is open, every LED subset shows PatternMap::bluetoothPairing. Any control
- * action other than BluetoothPairing closes the window.
+ * pairing window is open, every LED subset shows PatternMap::bluetoothPairing. BluetoothPairing toggles
+ * the window and any other control action closes it.
  *
  * If an action is rejected by its manager, the strip is blanked, the display shows "E001"
  * and the controller halts: update() does nothing.
