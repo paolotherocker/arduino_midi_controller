@@ -12,9 +12,9 @@
  * Each footswitch has one LED that shows blue for the first snap of its pair and purple for
  * the second.
  *
- * Holding the button on pin 5 opens the Bluetooth pairing window, and holding it again closes
- * it. While it is open both LEDs flash cyan. New hosts can only bond during the window, which
- * also closes after the configured time or at the next other control action.
+ * Holding the button on pin 5 opens the Bluetooth pairing window. While it is open both LEDs
+ * flash cyan. New hosts can only bond during the window, which closes after the configured time
+ * or at the next other control action.
  */
 #pragma once
 

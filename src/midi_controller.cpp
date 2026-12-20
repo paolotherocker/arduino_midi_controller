@@ -201,11 +201,10 @@ void MidiController::queueSnap()
 // Returns true if the action was applied and its messages were queued.
 bool MidiController::handleAction(ControlAction action)
 {
-    // The pairing action toggles the window. Any other action closes it, so it never stays
-    // open while the controller is played.
+    // Any other action ends pairing, so the window never stays open while the controller is played.
     if (config_.pairing != nullptr)
     {
-        if (action == ControlAction::BluetoothPairing && !config_.pairing->isPairing())
+        if (action == ControlAction::BluetoothPairing)
         {
             config_.pairing->startPairing();
         }
