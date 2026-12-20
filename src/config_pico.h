@@ -7,7 +7,7 @@
  * The MIDI message map, kMidiChannel and kNoPin come from config_common.h.
  *
  * A board header must define, in namespace config:
- * kProductName, kHasDisplay, kHasEncoder, kDisplayClockPin, kDisplayDataPin,
+ * kProductName, kHasUsb, kHasBluetooth, kHasDisplay, kHasEncoder, kDisplayClockPin, kDisplayDataPin,
  * kDisplayBrightness, kDisplayHangMilliseconds, kNeoPixelDataPin, kControlButtonCount,
  * kControlButtonPins, kControlButtonActions, kEncoderClockPin, kEncoderDataPin,
  * kEncoderSwitchPin, kStripLength, kStripCount, kLedModes, kUpdateIntervalMilliseconds,
@@ -29,6 +29,9 @@
 namespace config
 {
     constexpr const char *kProductName = "Pico Midi Controller"; ///< USB product string.
+
+    constexpr bool kHasUsb = true;        ///< Send and receive over USB MIDI.
+    constexpr bool kHasBluetooth = false; ///< Bluetooth MIDI is not available on the Pico.
 
     // Optional hardware
     constexpr bool kHasDisplay = true; ///< TM1637 display fitted.

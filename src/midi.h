@@ -1,6 +1,6 @@
 /**
  * @file midi.h
- * @brief MIDI message value type, byte parser and transport interface (DIN UART, USB).
+ * @brief MIDI message value type, byte parser and transport interface (DIN UART, USB, Bluetooth LE).
  *
  * Messages are encoded to raw MIDI bytes and written directly to the transport.
  * Received bytes are parsed into messages with running status.
@@ -8,10 +8,14 @@
  * All transport calls are non-blocking and must be made from loop() only (not interrupt-safe).
  * System exclusive and system common messages are not supported; received ones are skipped. No dynamic memory is used.
  *
- * Adding a transport (for example BLE-MIDI): derive from MidiDevice, write
+ * Adding a transport: derive from MidiDevice, write
  * the bytes from MidiMessage::encode() to the transport and feed received bytes to a MidiParser.
  *
- * Libraries: "Adafruit TinyUSB Library" (bundled with arduino-pico).
+ * Bluetooth LE MIDI (MidiBluetooth) is available on arduino-esp32 only. Bonded pairing keys are
+ * kept in non-volatile storage, so a bonded host reconnects without pairing again.
+ *
+ * Libraries: "Adafruit TinyUSB Library" (bundled with arduino-pico),
+ * "NimBLE-Arduino" (ESP32 only, allocates heap internally).
  */
 #pragma once
 
@@ -20,6 +24,12 @@
 
 #include <Arduino.h>
 #include <Adafruit_TinyUSB.h>
+
+#if defined(ARDUINO_ARCH_ESP32)
+#include <atomic>
+
+#include <NimBLEDevice.h>
+#endif
 
 /** @brief Supported message types. None marks an invalid message. */
 enum class MidiMessageType : uint8_t
@@ -339,6 +349,45 @@ public:
 };
 
 /**
+ * @brief Presents several devices as one: sends to every ready device and reads from all.
+ *
+ * Ready as soon as any member is ready. Members are owned by the caller and must outlive
+ * the group.
+ */
+class MidiDeviceGroup final : public MidiDevice
+{
+public:
+    /**
+     * @param devices Array of non-null device pointers. Must outlive the group and be filled before begin().
+     * @param count Number of entries in @p devices.
+     */
+    MidiDeviceGroup(MidiDevice *const *devices, size_t count);
+
+    MidiDeviceGroup(const MidiDeviceGroup &) = delete;
+    MidiDeviceGroup &operator=(const MidiDeviceGroup &) = delete;
+
+    /** @return true if every member started, false at the first member that failed. */
+    bool begin() override;
+
+    /** @return True if any member is ready. */
+    bool isReady() const override;
+
+    /**
+     * @brief Sends the message to every ready member.
+     * @return true if at least one member was ready and every ready member accepted it.
+     */
+    bool send(const MidiMessage &message) override;
+
+    /** @brief Reads the next message from any member, taking turns between members. */
+    bool receive(MidiMessage &message) override;
+
+private:
+    MidiDevice *const *devices_;
+    size_t count_;
+    size_t nextReceiveIndex_ = 0;
+};
+
+/**
  * @brief DIN MIDI over a hardware UART at 31250 baud, 8N1.
  * @note Configure the UART pins before begin() using the core's own API
  *       (for example Serial1.setTX() and Serial1.setRX() on RP2040).
@@ -398,3 +447,73 @@ private:
     MidiParser parser_;
     bool started_ = false;
 };
+
+#if defined(ARDUINO_ARCH_ESP32)
+
+/**
+ * @brief BLE-MIDI device. Sends one message per notification and decodes written packets.
+ *
+ * Messages are sent only while a host is connected and has subscribed to the MIDI
+ * characteristic. Pairing is Just Works with bonding, and the MIDI characteristic requires
+ * an encrypted link, so the host starts pairing when it first connects. Advertising restarts
+ * after every disconnect.
+ */
+class MidiBluetooth final : public MidiDevice, private NimBLEServerCallbacks, private NimBLECharacteristicCallbacks
+{
+public:
+    /** @param deviceName Name shown to hosts. Must remain valid for the life of the program. */
+    explicit MidiBluetooth(const char *deviceName);
+
+    MidiBluetooth(const MidiBluetooth &) = delete;
+    MidiBluetooth &operator=(const MidiBluetooth &) = delete;
+
+    /**
+     * @brief Starts the Bluetooth stack, the MIDI service and advertising.
+     * @return true on success, false if any step failed.
+     */
+    bool begin() override;
+
+    /** @return True while a host is connected and has enabled notifications. */
+    bool isReady() const override;
+
+    /**
+     * @brief Sends one message as a BLE-MIDI packet stamped with a 13-bit millisecond time.
+     * @return true if the packet was handed to the stack, false if not ready or rejected.
+     */
+    bool send(const MidiMessage &message) override;
+
+    /**
+     * @brief Reads the next received message.
+     * @note Messages are dropped when kReceiveQueueCapacity messages are already waiting.
+     */
+    bool receive(MidiMessage &message) override;
+
+    /**
+     * @brief Deletes every stored bond. Hosts must then pair again.
+     * @return true on success, false if the stack is not started or deletion failed.
+     */
+    bool clearBonds();
+
+private:
+    static constexpr size_t kReceiveQueueCapacity = 16;
+
+    void onConnect(NimBLEServer *server, NimBLEConnInfo &connInfo) override;
+    void onDisconnect(NimBLEServer *server, NimBLEConnInfo &connInfo, int reason) override;
+    void onSubscribe(NimBLECharacteristic *characteristic, NimBLEConnInfo &connInfo, uint16_t subscription) override;
+    void onWrite(NimBLECharacteristic *characteristic, NimBLEConnInfo &connInfo) override;
+
+    void decodePacket(const uint8_t *packet, size_t length);
+    void enqueueReceived(const MidiMessage &message);
+
+    const char *deviceName_;
+    NimBLECharacteristic *characteristic_ = nullptr;
+    MidiParser parser_;                                ///< Used on the Bluetooth task only.
+    MidiMessage receiveQueue_[kReceiveQueueCapacity]; ///< Single producer, single consumer ring.
+    std::atomic<uint8_t> receiveHead_{0};              ///< Next write index, owned by the Bluetooth task.
+    std::atomic<uint8_t> receiveTail_{0};              ///< Next read index, owned by loop().
+    std::atomic<bool> connected_{false};
+    std::atomic<bool> subscribed_{false};
+    bool started_ = false;
+};
+
+#endif // ARDUINO_ARCH_ESP32

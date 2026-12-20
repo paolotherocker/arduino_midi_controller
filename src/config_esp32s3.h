@@ -5,7 +5,8 @@
  *
  * Header only. Pin numbers are GPIO numbers (arduino-esp32 core). Selected from config.h.
  * The MIDI message map, kMidiChannel and kNoPin come from config_common.h.
- * See config_pico.h for the list of names a board header must define.
+ * See config_pico.h for the list of names a board header must define. kBluetoothName is used
+ * only when kHasBluetooth is true. USB and Bluetooth can be used together.
  *
  * Footswitch 1 selects snap 1 or 2 and footswitch 2 selects snap 3 or 4, as on the Pico.
  * Each footswitch has one LED that shows blue for the first snap of its pair and purple for
@@ -23,6 +24,10 @@
 namespace config
 {
     constexpr const char *kProductName = "ESP32-S3 Midi Controller"; ///< USB product string.
+
+    constexpr bool kHasUsb = true;       ///< Send and receive over USB MIDI.
+    constexpr bool kHasBluetooth = true; ///< Send and receive over Bluetooth MIDI.
+    constexpr const char *kBluetoothName = "ESP32-S3 Midi Controller"; ///< Name shown to Bluetooth hosts.
 
     // Optional hardware
     constexpr bool kHasDisplay = false; ///< No display fitted.

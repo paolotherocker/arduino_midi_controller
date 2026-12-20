@@ -4,7 +4,7 @@
  *
  * Exactly one board header is included, chosen by the target core. Every board header
  * defines the same names in namespace config (see config_pico.h for the full list). Optional
- * hardware is switched off with kHasDisplay and kHasEncoder.
+ * hardware is switched off with kHasDisplay, kHasEncoder and kHasBluetooth.
  */
 #pragma once
 
@@ -31,6 +31,10 @@ namespace config
     } // namespace limits
 } // namespace config
 
+static_assert(config::kHasUsb || config::kHasBluetooth, "At least one MIDI transport is required");
+#if !defined(ARDUINO_ARCH_ESP32)
+static_assert(!config::kHasBluetooth, "Bluetooth MIDI needs an ESP32 board");
+#endif
 static_assert(config::kControlButtonCount > 0, "At least one control button is required");
 static_assert(config::kStripCount > 0, "At least one strip is required");
 static_assert(config::kStripCount <= NeoPixelManager::kMaximumSubsets,

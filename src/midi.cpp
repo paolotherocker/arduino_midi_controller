@@ -1,8 +1,10 @@
 /**
  * @file midi.cpp
- * @brief Implementation of MidiMessage encoding, MidiParser, MidiUart and MidiUsb.
+ * @brief Implementation of MidiMessage encoding, MidiParser, MidiDeviceGroup, MidiUart, MidiUsb and MidiBluetooth.
  */
 #include "midi.h"
+
+#include <string.h>
 
 namespace
 {
@@ -244,6 +246,63 @@ size_t MidiMessage::encode(uint8_t (&buffer)[midi_limits::kMaximumMessageLength]
     return needed;
 }
 
+MidiDeviceGroup::MidiDeviceGroup(MidiDevice *const *devices, size_t count) : devices_(devices), count_(count) {}
+
+bool MidiDeviceGroup::begin()
+{
+    for (size_t index = 0; index < count_; ++index)
+    {
+        if (!devices_[index]->begin())
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool MidiDeviceGroup::isReady() const
+{
+    for (size_t index = 0; index < count_; ++index)
+    {
+        if (devices_[index]->isReady())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool MidiDeviceGroup::send(const MidiMessage &message)
+{
+    bool anySent = false;
+    bool allAccepted = true;
+    for (size_t index = 0; index < count_; ++index)
+    {
+        if (!devices_[index]->isReady())
+        {
+            continue;
+        }
+        anySent = true;
+        allAccepted = devices_[index]->send(message) && allAccepted;
+    }
+    return anySent && allAccepted;
+}
+
+bool MidiDeviceGroup::receive(MidiMessage &message)
+{
+    // Start after the member that last delivered, so a busy member cannot starve the others.
+    for (size_t offset = 0; offset < count_; ++offset)
+    {
+        const size_t index = (nextReceiveIndex_ + offset) % count_;
+        if (devices_[index]->receive(message))
+        {
+            nextReceiveIndex_ = (index + 1) % count_;
+            return true;
+        }
+    }
+    return false;
+}
+
 MidiUart::MidiUart(HardwareSerial &serialPort) : serialPort_(serialPort) {}
 
 bool MidiUart::begin()
@@ -340,3 +399,167 @@ bool MidiUsb::receive(MidiMessage &message)
     }
     return false;
 }
+
+#if defined(ARDUINO_ARCH_ESP32)
+
+namespace
+{
+    // Fixed identifiers of the BLE-MIDI specification.
+    constexpr const char *kServiceUuid = "03B80E5A-EDE8-4B33-A751-6CE34EC4C700";
+    constexpr const char *kCharacteristicUuid = "7772E5DB-3868-4112-A1A9-F2669D106BF3";
+
+    constexpr uint32_t kCharacteristicProperties = NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC |
+                                                   NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_ENC |
+                                                   NIMBLE_PROPERTY::WRITE_NR | NIMBLE_PROPERTY::NOTIFY;
+
+    constexpr uint8_t kTimestampFlag = 0x80;
+    constexpr uint8_t kTimestampLowMask = 0x7F;
+    constexpr uint8_t kTimestampHighShift = 7;
+    constexpr uint8_t kTimestampHighMask = 0x3F;
+    constexpr uint16_t kTimestampMask = 0x1FFF;
+    constexpr size_t kPacketPrefixLength = 2; ///< Header byte and timestamp byte.
+    constexpr uint16_t kNotifySubscription = 0x01;
+} // namespace
+
+MidiBluetooth::MidiBluetooth(const char *deviceName) : deviceName_(deviceName) {}
+
+bool MidiBluetooth::begin()
+{
+    if (!NimBLEDevice::init(deviceName_))
+    {
+        return false;
+    }
+    // Bonding without MITM protection (Just Works), legacy pairing as used by BLE-MIDI hosts.
+    NimBLEDevice::setSecurityAuth(true, false, false);
+
+    NimBLEServer *server = NimBLEDevice::createServer();
+    if (server == nullptr)
+    {
+        return false;
+    }
+    server->setCallbacks(this, false);
+    server->advertiseOnDisconnect(true);
+
+    NimBLEService *service = server->createService(kServiceUuid);
+    if (service == nullptr)
+    {
+        return false;
+    }
+    characteristic_ = service->createCharacteristic(kCharacteristicUuid, kCharacteristicProperties);
+    if (characteristic_ == nullptr)
+    {
+        return false;
+    }
+    characteristic_->setCallbacks(this);
+    server->start();
+
+    NimBLEAdvertising *advertising = NimBLEDevice::getAdvertising();
+    // The 128-bit service UUID fills the advertisement, so the name goes in the scan response.
+    advertising->addServiceUUID(kServiceUuid);
+    advertising->enableScanResponse(true);
+    advertising->setName(deviceName_);
+    started_ = advertising->start();
+    return started_;
+}
+
+bool MidiBluetooth::isReady() const
+{
+    return started_ && connected_.load() && subscribed_.load();
+}
+
+bool MidiBluetooth::send(const MidiMessage &message)
+{
+    if (!isReady())
+    {
+        return false;
+    }
+    uint8_t bytes[midi_limits::kMaximumMessageLength] = {};
+    const size_t length = message.encode(bytes);
+
+    uint8_t packet[kPacketPrefixLength + midi_limits::kMaximumMessageLength] = {};
+    const uint16_t timestamp = static_cast<uint16_t>(millis()) & kTimestampMask;
+    packet[0] = static_cast<uint8_t>(kTimestampFlag | ((timestamp >> kTimestampHighShift) & kTimestampHighMask));
+    packet[1] = static_cast<uint8_t>(kTimestampFlag | (timestamp & kTimestampLowMask));
+    memcpy(&packet[kPacketPrefixLength], bytes, length);
+    return characteristic_->notify(packet, kPacketPrefixLength + length);
+}
+
+bool MidiBluetooth::receive(MidiMessage &message)
+{
+    const uint8_t tail = receiveTail_.load();
+    if (tail == receiveHead_.load())
+    {
+        return false;
+    }
+    message = receiveQueue_[tail];
+    receiveTail_.store(static_cast<uint8_t>((tail + 1) % kReceiveQueueCapacity));
+    return true;
+}
+
+bool MidiBluetooth::clearBonds()
+{
+    return started_ && NimBLEDevice::deleteAllBonds();
+}
+
+void MidiBluetooth::onConnect(NimBLEServer *, NimBLEConnInfo &)
+{
+    // A new link must not continue a message from the previous one.
+    parser_ = MidiParser();
+    connected_.store(true);
+}
+
+void MidiBluetooth::onDisconnect(NimBLEServer *, NimBLEConnInfo &, int)
+{
+    connected_.store(false);
+    subscribed_.store(false);
+}
+
+void MidiBluetooth::onSubscribe(NimBLECharacteristic *, NimBLEConnInfo &, uint16_t subscription)
+{
+    subscribed_.store((subscription & kNotifySubscription) != 0);
+}
+
+void MidiBluetooth::onWrite(NimBLECharacteristic *characteristic, NimBLEConnInfo &)
+{
+    const NimBLEAttValue value = characteristic->getValue();
+    decodePacket(value.data(), value.size());
+}
+
+void MidiBluetooth::decodePacket(const uint8_t *packet, size_t length)
+{
+    // Layout: header, then for each message a timestamp byte followed by its status byte
+    // (or only data bytes under running status). Both timestamp and status have the top
+    // bit set, so a status byte is the top-bit byte that directly follows a timestamp.
+    bool previousWasTimestamp = false;
+    for (size_t index = 1; index < length; ++index)
+    {
+        const uint8_t byte = packet[index];
+        const bool hasTopBit = (byte & kTimestampFlag) != 0;
+        if (hasTopBit && !previousWasTimestamp)
+        {
+            previousWasTimestamp = true;
+            continue;
+        }
+        previousWasTimestamp = false;
+
+        MidiMessage message;
+        if (parser_.feed(byte, message))
+        {
+            enqueueReceived(message);
+        }
+    }
+}
+
+void MidiBluetooth::enqueueReceived(const MidiMessage &message)
+{
+    const uint8_t head = receiveHead_.load();
+    const uint8_t next = static_cast<uint8_t>((head + 1) % kReceiveQueueCapacity);
+    if (next == receiveTail_.load())
+    {
+        return;
+    }
+    receiveQueue_[head] = message;
+    receiveHead_.store(next);
+}
+
+#endif // ARDUINO_ARCH_ESP32

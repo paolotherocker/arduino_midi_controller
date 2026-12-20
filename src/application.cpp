@@ -11,7 +11,12 @@ Application::Application(std::index_sequence<Indices...>)
                config::kDisplayHangMilliseconds,
                config::kDisplayBrightness),
       strip_(),
-      midi_(config::kProductName),
+      usb_(config::kProductName),
+#if defined(ARDUINO_ARCH_ESP32)
+      bluetooth_(config::kBluetoothName),
+#endif
+      midiDevices_{},
+      midi_(midiDevices_, kMidiDeviceCount),
       valueParameters_{},
       controlButtons_{makeControlButton(config::kControlButtonPins[Indices],
                                         config::kControlButtonActions[Indices])...},
@@ -29,6 +34,7 @@ Application::Application(std::index_sequence<Indices...>)
 {
     // MidiController only stores the controls_ address here and reads it in begin().
     collectControls();
+    collectMidiDevices();
     config::makeValueParameters(valueParameters_);
 }
 
@@ -53,6 +59,21 @@ void Application::collectControls()
         controls_[next++] = &encoderSwitch_;
         controls_[next++] = &encoder_;
     }
+}
+
+void Application::collectMidiDevices()
+{
+    size_t next = 0;
+    if constexpr (config::kHasUsb)
+    {
+        midiDevices_[next++] = &usb_;
+    }
+#if defined(ARDUINO_ARCH_ESP32)
+    if constexpr (config::kHasBluetooth)
+    {
+        midiDevices_[next++] = &bluetooth_;
+    }
+#endif
 }
 
 MidiControllerConfig Application::makeControllerConfig()
@@ -108,7 +129,7 @@ bool Application::begin()
     {
         return false;
     }
-    // USB MIDI is registered first so it is ready before the host enumerates the device.
+    // Transports start first so they are ready before a host connects.
     if (!midi_.begin())
     {
         return false;

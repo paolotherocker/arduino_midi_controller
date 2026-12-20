@@ -47,6 +47,7 @@ public:
 
 private:
     static constexpr size_t kEncoderControlCount = config::kHasEncoder ? 2 : 0;
+    static constexpr size_t kMidiDeviceCount = (config::kHasUsb ? 1 : 0) + (config::kHasBluetooth ? 1 : 0);
     static constexpr size_t kControlCount = config::kControlButtonCount + kEncoderControlCount;
     static constexpr size_t kValueParameterCapacity =
         config::kValueParameterCount > 0 ? config::kValueParameterCount : 1;
@@ -65,7 +66,14 @@ private:
 
     StatusDisplay display_;
     NeoPixelStrip<config::kNeoPixelDataPin, config::kStripLength * config::kStripCount> strip_;
-    MidiUsb midi_;
+    void collectMidiDevices();
+
+    MidiUsb usb_;
+#if defined(ARDUINO_ARCH_ESP32)
+    MidiBluetooth bluetooth_;
+#endif
+    MidiDevice *midiDevices_[kMidiDeviceCount];
+    MidiDeviceGroup midi_; ///< Every transport enabled in the board configuration.
     ValueParameter valueParameters_[kValueParameterCapacity];
     ControlButton controlButtons_[config::kControlButtonCount];
     ControlButton encoderSwitch_; ///< Constructed on every board, only used if kHasEncoder.

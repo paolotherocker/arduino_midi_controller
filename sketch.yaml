@@ -18,5 +18,6 @@ profiles:
       - FastLED (3.10.10)
       - TM1637 (1.2.0)
       - Adafruit TinyUSB Library (3.8.3)
+      - NimBLE-Arduino (2.6.0)
 
 default_profile: pico_tinyusb
